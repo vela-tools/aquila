@@ -45,6 +45,22 @@ Scorpio calls notification URIs from inside the Compose network, so a subscripti
 
 PostGIS publishes amd64 images only, so ARM machines run the database emulated. `docker compose down -v` removes the stack and its data.
 
+## The Aquila server
+
+`server/` is an optional Node.js service for what Aquila cannot keep in the browser, such as subscriptions and their notification history. Node runs its TypeScript sources directly, with no build step. It keeps its data in an embedded PGlite database, PostgreSQL compiled to WebAssembly, in `AQUILA_DATA_DIR`, so it needs no database server. To back it up, copy that directory while the server is stopped.
+
+So far it only answers `GET /api/health`, which checks that the database answers.
+
+    npm ci --prefix server
+    npm run dev --prefix server
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `2370` | Port the server listens on |
+| `AQUILA_DATA_DIR` | `./data`, `/data` in the image | Directory of the database |
+
+The Compose stack runs it on http://localhost:2370, with its data in the `server-data` volume.
+
 ## Source layout
 
 | Path | Contents |
@@ -55,6 +71,7 @@ PostGIS publishes amd64 images only, so ARM machines run the database emulated. 
 | `src/components/` | Aquila's own components. The subscription list, editor and entity explorer come from `@vela-tools/ui` and `@vela-tools/ngsi` |
 | `test/` | Vitest tests, mirroring `src/` |
 | `nginx/` | The image's nginx configuration, the content security policy in `security-headers.conf`, and the start script that writes `/config.json` |
+| `server/` | The Aquila server, with its own `package.json`, tests and `Dockerfile` |
 | `docker/` | The Compose stack and the notification receiver |
 
 ## Checks
@@ -69,7 +86,8 @@ Every check CI runs is an npm script:
 | `npm run typecheck` | TypeScript for `src` and `test` | `typecheck` |
 | `npm run build` | Type build and production bundle in `dist/` | `test` |
 | `npm test` | Vitest in jsdom, against the mock adapter from `@vela-tools/ngsi/testing`, so no broker is needed | `test` |
-| `npm run audit:sources` | lockfile-lint and `npm audit signatures`: every package comes from registry.npmjs.org with a valid signature | `dependencies` |
+| `npm run audit:sources` | lockfile-lint and `npm audit signatures`, for Aquila and the server: every package comes from registry.npmjs.org with a valid signature | `dependencies` |
+| `npm run typecheck --prefix server`, `npm test --prefix server` | TypeScript and Vitest for the server | `typecheck`, `test` |
 
 The `test` workflow also builds and tests on Node 22.22.2, the oldest supported version. The `dependencies` workflow runs osv-scanner for advisories and licences as well, with the policy in `osv-scanner.toml` and the allowed licences in `.github/workflows/dependencies.yaml`. Development-only packages are exempt from the licence check, because they never ship; their advisories are still checked. The remaining workflows check for secrets with gitleaks, lint the workflows with actionlint and zizmor, and check that the commits and the title of a pull request follow Conventional Commits, since a squash merge uses the title as the commit subject.
 
