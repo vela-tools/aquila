@@ -25,6 +25,12 @@ export default defineConfig([
         extends: [compat.configs["flat/recommended"]],
     },
     {
+        files: ["server/**/*.ts"],
+        languageOptions: {
+            globals: globals.node,
+        },
+    },
+    {
         files: ["**/*.{js,mjs}"],
         extends: [js.configs.recommended],
         languageOptions: {
