@@ -4,7 +4,7 @@ import { openDatabase } from "./db.ts";
 
 const config = loadConfig();
 const db = await openDatabase(config.dataDir);
-const app = createApp({ db, staticDir: config.staticDir, logger: true });
+const app = createApp({ db, staticDir: config.staticDir, frontend: config.frontend, logger: true });
 app.addHook("onClose", () => db.close());
 
 await app.listen({ port: config.port, host: "0.0.0.0" });

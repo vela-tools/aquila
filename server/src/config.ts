@@ -1,17 +1,26 @@
 import { resolve } from "node:path";
 
+export type FrontendConfig = {
+    brokerName: string;
+    brokerUrl: string;
+};
+
 export type ServerConfig = {
     port: number;
     dataDir: string;
     staticDir?: string;
+    frontend: FrontendConfig;
 };
-
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     const staticDir = env.AQUILA_STATIC_DIR?.trim();
     return {
         port: port(env.PORT),
         dataDir: env.AQUILA_DATA_DIR?.trim() || "./data",
         staticDir: staticDir ? resolve(staticDir) : undefined,
+        frontend: {
+            brokerName: env.AQUILA_BROKER_NAME?.trim() ?? "",
+            brokerUrl: env.AQUILA_BROKER_URL?.trim() ?? "",
+        },
     };
 }
 function port(value: string | undefined) {

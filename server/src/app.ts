@@ -1,14 +1,16 @@
 import type { PGlite } from "@electric-sql/pglite";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
+import type { FrontendConfig } from "./config.ts";
 
 export type AppOptions = {
     db: PGlite;
     staticDir?: string;
+    frontend?: FrontendConfig;
     logger?: boolean;
 };
 
-export function createApp({ db, staticDir, logger = false }: AppOptions) {
+export function createApp({ db, staticDir, frontend = { brokerName: "", brokerUrl: "" }, logger = false }: AppOptions) {
     const app = Fastify({ logger });
 
     app.get("/api/health", async (request, reply) => {
@@ -23,6 +25,11 @@ export function createApp({ db, staticDir, logger = false }: AppOptions) {
 
     if (staticDir) {
         app.register(fastifyStatic, { root: staticDir });
+
+        app.get("/config.json", async (_request, reply) => {
+            reply.header("cache-control", "no-store");
+            return frontend;
+        });
 
         app.setNotFoundHandler((request, reply) => {
             if ((request.method === "GET" || request.method === "HEAD") && isPage(request.url)) {
