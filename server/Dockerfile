@@ -1,0 +1,28 @@
+FROM node:26.13.1-trixie-slim@sha256:615a27817f7b9508f0de73eb1cc8fc8894ab122bee56c1a7a568b72cd1032067 AS deps
+
+WORKDIR /app
+
+COPY server/.npmrc server/package.json server/package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts
+
+FROM node:26.13.1-trixie-slim@sha256:615a27817f7b9508f0de73eb1cc8fc8894ab122bee56c1a7a568b72cd1032067 AS runtime
+
+WORKDIR /app
+ENV NODE_ENV=production
+ENV AQUILA_DATA_DIR=/data
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY server/package.json ./
+COPY server/src ./src
+COPY LICENSE.md NOTICE.md ./licenses/
+
+RUN mkdir /data && chown node:node /data
+VOLUME /data
+
+USER node
+
+EXPOSE 2370
+
+HEALTHCHECK --interval=30s --timeout=3s CMD node -e "fetch('http://127.0.0.1:2370/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+
+CMD ["node", "src/main.ts"]
