@@ -8,6 +8,8 @@ dist/
 .env.test.local
 .env.production.local
 
+server/data/
+
 .vscode/
 .idea/
 *.swp

@@ -1,10 +1,14 @@
 import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
+import { openDatabase } from "./db.ts";
 
 const config = loadConfig();
-const app = createApp({ logger: true });
+const db = await openDatabase(config.dataDir);
+const app = createApp({ db, logger: true });
+app.addHook("onClose", () => db.close());
 
 await app.listen({ port: config.port, host: "0.0.0.0" });
+app.log.info(`data kept in ${config.dataDir}`);
 
 const stop = async () => {
     await app.close();
