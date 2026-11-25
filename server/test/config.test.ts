@@ -30,4 +30,15 @@ describe("loadConfig", () => {
     it("takes AQUILA_STATIC_DIR as an absolute path", () => {
         expect(loadConfig({ AQUILA_STATIC_DIR: "../dist" }).staticDir).toBe(resolve("../dist"));
     });
+
+    it("leaves the frontend's broker to the frontend by default", () => {
+        expect(loadConfig({}).frontend).toEqual({ brokerName: "", brokerUrl: "" });
+    });
+
+    it("takes the frontend's broker from AQUILA_BROKER_NAME and AQUILA_BROKER_URL", () => {
+        expect(
+            loadConfig({ AQUILA_BROKER_NAME: " Local Scorpio ", AQUILA_BROKER_URL: "http://localhost:9091/ngsi-ld/v1" })
+                .frontend,
+        ).toEqual({ brokerName: "Local Scorpio", brokerUrl: "http://localhost:9091/ngsi-ld/v1" });
+    });
 });

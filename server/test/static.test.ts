@@ -17,7 +17,11 @@ describe("the frontend", () => {
         mkdirSync(join(dir, "assets"));
         writeFileSync(join(dir, "assets", "app.js"), "console.log('aquila');");
         db = await openDatabase();
-        app = createApp({ db, staticDir: dir });
+        app = createApp({
+            db,
+            staticDir: dir,
+            frontend: { brokerName: "Test broker", brokerUrl: "http://broker.test/ngsi-ld/v1" },
+        });
     });
 
     afterAll(async () => {
@@ -61,6 +65,14 @@ describe("the frontend", () => {
         expect(unknown.statusCode).toBe(404);
         expect(unknown.headers["content-type"]).toContain("application/json");
     });
+
+    it("serves /config.json from the configuration, never cached", async () => {
+        const response = await app.inject({ method: "GET", url: "/config.json" });
+        expect(response.statusCode).toBe(200);
+        expect(response.headers["content-type"]).toContain("application/json");
+        expect(response.headers["cache-control"]).toBe("no-store");
+        expect(response.json()).toEqual({ brokerName: "Test broker", brokerUrl: "http://broker.test/ngsi-ld/v1" });
+    });
 });
 
 describe("without a frontend", () => {
@@ -69,7 +81,8 @@ describe("without a frontend", () => {
         const app = createApp({ db });
 
         const response = await app.inject({ method: "GET", url: "/" });
-
+        const config = await app.inject({ method: "GET", url: "/config.json" });
+        expect(config.statusCode).toBe(404);
         expect(response.statusCode).toBe(404);
         await app.close();
         await db.close();
