@@ -62,6 +62,16 @@ services:
       retries: 10
     restart: unless-stopped
 
+  server:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    image: aquila-server:local
+    volumes:
+      - server-data:/data
+    ports:
+      - "${SERVER_PORT:-2370}:2370"
+    restart: unless-stopped
   aquila:
     profiles: ["app"]
     build:
@@ -80,3 +90,4 @@ services:
 volumes:
   postgres-data:
   receiver-data:
+  server-data:
