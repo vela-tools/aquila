@@ -1,10 +1,12 @@
 export type ServerConfig = {
     port: number;
+    dataDir: string;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     return {
         port: port(env.PORT),
+        dataDir: env.AQUILA_DATA_DIR?.trim() || "./data",
     };
 }
 
