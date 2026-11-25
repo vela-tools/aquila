@@ -34,6 +34,7 @@ jobs:
           scan-args: |-
             --config=osv-scanner.toml
             --lockfile=package-lock.json
+            --lockfile=server/package-lock.json
             --x-flag-deprecated-packages
 
       # Disabling the advisory matcher keeps this job to licences, so an advisory never fails it.
@@ -43,6 +44,7 @@ jobs:
           scan-args: |-
             --config=osv-scanner.toml
             --lockfile=package-lock.json
+            --lockfile=server/package-lock.json
             --x-disable-plugins=vulnmatch/osvdev
             --licenses=MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,Zlib,Unicode-3.0,MIT-0,0BSD,CC0-1.0,Unlicense,BSL-1.0,BlueOak-1.0.0,Python-2.0,OFL-1.1
 
@@ -54,6 +56,9 @@ jobs:
 
       - if: matrix.policy == 'sources'
         run: npm ci --ignore-scripts
+
+      - if: matrix.policy == 'sources'
+        run: npm ci --ignore-scripts --prefix server
 
       - if: matrix.policy == 'sources'
         run: npm run audit:sources
