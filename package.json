@@ -16,7 +16,7 @@
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "audit:sources": "lockfile-lint && npm audit signatures",
+    "audit:sources": "lockfile-lint && lockfile-lint --path server/package-lock.json && npm audit signatures && npm audit signatures --prefix server",
     "knip": "knip",
     "seed": "node docker/seed.mjs",
     "preview": "vite preview"
