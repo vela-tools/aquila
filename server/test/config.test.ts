@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.ts";
+import { resolve } from "node:path";
 
 describe("loadConfig", () => {
     it("listens on 2370 by default", () => {
@@ -20,5 +21,13 @@ describe("loadConfig", () => {
 
     it("takes AQUILA_DATA_DIR", () => {
         expect(loadConfig({ AQUILA_DATA_DIR: "/data" }).dataDir).toBe("/data");
+    });
+
+    it("serves no frontend by default", () => {
+        expect(loadConfig({}).staticDir).toBeUndefined();
+    });
+
+    it("takes AQUILA_STATIC_DIR as an absolute path", () => {
+        expect(loadConfig({ AQUILA_STATIC_DIR: "../dist" }).staticDir).toBe(resolve("../dist"));
     });
 });
