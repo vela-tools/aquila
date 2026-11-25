@@ -2,7 +2,6 @@ name: conventional-commits
 
 on:
   pull_request:
-    branches: [main]
     # edited reruns the title check when only the title changes.
     types: [opened, edited, synchronize, reopened]
 
