@@ -36,7 +36,6 @@ docker compose --profile app up -d --build
 | `RECEIVER_KEEP` | `5000` | Number of notifications the receiver keeps |
 | `CORS_ORIGINS` | `http://localhost:2361,http://localhost:2362` | Origins Scorpio accepts; must include the one Aquila is opened from |
 | `AQUILA_PORT` | `2362` | Port of Aquila in the `app` profile |
-| `SERVER_PORT` | `2370` | Port the Aquila server is published on |
 | `AQUILA_BROKER_URL`, `AQUILA_BROKER_NAME` | unset, `Local Scorpio` | Broker Aquila selects on first load in the `app` profile |
 
 Scorpio calls notification URIs from inside the Compose network, so a subscription that should reach the receiver uses `http://receiver:8099/notify/<tag>`, not `localhost`. `?status=500` makes the receiver answer with an error and `?delay=2000` makes it answer late, to test failing and slow deliveries. The receiver's page lists what it received; `GET /notifications` returns the same list as JSON, filtered with `?tag=`, `?tagPrefix=` or `?subscriptionId=`.
@@ -59,7 +58,7 @@ So far it only answers `GET /api/health`, which checks that the database answers
 | `PORT` | `2370` | Port the server listens on |
 | `AQUILA_DATA_DIR` | `./data`, `/data` in the image | Directory of `aquila.db` |
 
-The Compose stack runs it on http://localhost:2370, with its data in the `server-data` volume.
+The `app` profile of the Compose stack runs the image, with the server's data in the `aquila-data` volume.
 
 ## Source layout
 
