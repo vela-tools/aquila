@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.ts";
 import { openDatabase } from "../src/db.ts";
 import { SECURITY_HEADERS } from "../src/security.ts";
+import { gunzipSync } from "node:zlib";
 
 describe("the frontend", () => {
     let dir: string;
@@ -42,8 +43,35 @@ describe("the frontend", () => {
 
     it("serves the built files", async () => {
         const response = await app.inject({ method: "GET", url: "/assets/app.js" });
+        writeFileSync(join(dir, "assets", "big.js"), "console.log('aquila');\n".repeat(200));
         expect(response.statusCode).toBe(200);
         expect(response.headers["content-type"]).toContain("javascript");
+    });
+    it("compresses the files when the browser accepts it", async () => {
+        const response = await app.inject({
+            method: "GET",
+            url: "/assets/big.js",
+            headers: { "accept-encoding": "gzip" },
+        });
+        expect(response.statusCode).toBe(200);
+        expect(response.headers["content-encoding"]).toBe("gzip");
+        expect(gunzipSync(response.rawPayload).toString()).toBe("console.log('aquila');\n".repeat(200));
+    });
+
+    it("sends the files as they are when the browser does not accept compression", async () => {
+        const response = await app.inject({ method: "GET", url: "/assets/big.js" });
+        expect(response.headers["content-encoding"]).toBeUndefined();
+        expect(response.body).toBe("console.log('aquila');\n".repeat(200));
+    });
+
+    it("keeps the cache and security headers on compressed files", async () => {
+        const response = await app.inject({
+            method: "GET",
+            url: "/assets/big.js",
+            headers: { "accept-encoding": "gzip" },
+        });
+        expect(response.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+        expect(response.headers["content-security-policy"]).toBe(SECURITY_HEADERS["content-security-policy"]);
     });
 
     it("serves index.html for the app's routes", async () => {

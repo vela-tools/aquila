@@ -4,6 +4,7 @@ import Fastify from "fastify";
 import type { FrontendConfig } from "./config.ts";
 import { addSecurityHeaders } from "./security.ts";
 import { addFrontendCaching } from "./caching.ts";
+import fastifyCompress from "@fastify/compress";
 
 export type AppOptions = {
     db: DatabaseSync;
@@ -15,6 +16,7 @@ export type AppOptions = {
 export function createApp({ db, staticDir, frontend = { brokerName: "", brokerUrl: "" }, logger = false }: AppOptions) {
     const app = Fastify({ logger });
     addSecurityHeaders(app);
+    app.register(fastifyCompress);
 
     app.get("/api/health", async (request, reply) => {
         try {
