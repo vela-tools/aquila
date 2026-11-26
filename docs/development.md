@@ -47,7 +47,7 @@ PostGIS publishes amd64 images only, so ARM machines run the database emulated. 
 
 ## The Aquila server
 
-`server/` is an optional Node.js service for what Aquila cannot keep in the browser, such as subscriptions and their notification history. Node runs its TypeScript sources directly, with no build step. It keeps its data in an embedded PGlite database, PostgreSQL compiled to WebAssembly, in `AQUILA_DATA_DIR`, so it needs no database server. To back it up, copy that directory while the server is stopped.
+`server/` is an optional Node.js service for what Aquila cannot keep in the browser, such as subscriptions and their notification history. Node runs its TypeScript sources directly, with no build step. It keeps its data in a SQLite database, `aquila.db` in `AQUILA_DATA_DIR`, through Node's built-in `node:sqlite`, so it needs no database server and no native packages. It needs Node 24.15 or later. To back it up, copy `aquila.db` while the server is stopped.
 
 So far it only answers `GET /api/health`, which checks that the database answers.
 
@@ -57,7 +57,7 @@ So far it only answers `GET /api/health`, which checks that the database answers
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `2370` | Port the server listens on |
-| `AQUILA_DATA_DIR` | `./data`, `/data` in the image | Directory of the database |
+| `AQUILA_DATA_DIR` | `./data`, `/data` in the image | Directory of `aquila.db` |
 
 The Compose stack runs it on http://localhost:2370, with its data in the `server-data` volume.
 

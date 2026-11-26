@@ -1,8 +1,9 @@
 import { mkdirSync } from "node:fs";
-import { PGlite } from "@electric-sql/pglite";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
-export async function openDatabase(dataDir?: string) {
-    if (dataDir === undefined) return PGlite.create();
+export function openDatabase(dataDir?: string) {
+    if (dataDir === undefined) return new DatabaseSync(":memory:");
     mkdirSync(dataDir, { recursive: true });
-    return PGlite.create({ dataDir });
+    return new DatabaseSync(join(dataDir, "aquila.db"));
 }

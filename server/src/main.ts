@@ -3,9 +3,9 @@ import { loadConfig } from "./config.ts";
 import { openDatabase } from "./db.ts";
 
 const config = loadConfig();
-const db = await openDatabase(config.dataDir);
+const db = openDatabase(config.dataDir);
 const app = createApp({ db, staticDir: config.staticDir, frontend: config.frontend, logger: true });
-app.addHook("onClose", () => db.close());
+app.addHook("onClose", async () => db.close());
 
 await app.listen({ port: config.port, host: "0.0.0.0" });
 app.log.info(`data kept in ${config.dataDir}`);
