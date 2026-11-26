@@ -5,6 +5,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.ts";
 import { openDatabase } from "../src/db.ts";
+import { SECURITY_HEADERS } from "../src/security.ts";
 
 describe("the frontend", () => {
     let dir: string;
@@ -72,6 +73,28 @@ describe("the frontend", () => {
         expect(response.headers["content-type"]).toContain("application/json");
         expect(response.headers["cache-control"]).toBe("no-store");
         expect(response.json()).toEqual({ brokerName: "Test broker", brokerUrl: "http://broker.test/ngsi-ld/v1" });
+    });
+
+    it.each([
+        "/",
+        "/assets/app.js",
+        "/config.json",
+        "/subscriptions/1",
+        "/assets/missing.js",
+        "/api/health",
+        "/api/unknown",
+    ])("sends the security headers with %s", async (url) => {
+        const response = await app.inject({ method: "GET", url });
+        for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+            expect(response.headers[name]).toBe(value);
+        }
+    });
+
+    it("sends the same policy nginx sent", async () => {
+        const response = await app.inject({ method: "GET", url: "/" });
+        expect(response.headers["content-security-policy"]).toBe(
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' http: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        );
     });
 });
 
