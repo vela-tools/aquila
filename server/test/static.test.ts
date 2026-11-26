@@ -16,6 +16,8 @@ describe("the frontend", () => {
         dir = mkdtempSync(join(tmpdir(), "aquila-static-"));
         writeFileSync(join(dir, "index.html"), "<!doctype html><title>Aquila</title>");
         mkdirSync(join(dir, "assets"));
+        mkdirSync(join(dir, "licenses"));
+        writeFileSync(join(dir, "licenses", "LICENSE.md"), "# EUPL-1.2");
         writeFileSync(join(dir, "assets", "app.js"), "console.log('aquila');");
         db = await openDatabase();
         app = createApp({
@@ -95,6 +97,30 @@ describe("the frontend", () => {
         expect(response.headers["content-security-policy"]).toBe(
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' http: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
         );
+    });
+
+    it.each([
+        ["/", "no-cache"],
+        ["/subscriptions/1", "no-cache"],
+        ["/assets/app.js", "public, max-age=31536000, immutable"],
+        ["/assets/missing.js", "no-cache"],
+        ["/licenses/LICENSE.md", "no-cache"],
+        ["/config.json", "no-store"],
+    ])("caches %s with %s", async (url, expected) => {
+        const response = await app.inject({ method: "GET", url });
+        expect(response.headers["cache-control"]).toBe(expected);
+    });
+
+    it("leaves caching of the API to its routes", async () => {
+        const response = await app.inject({ method: "GET", url: "/api/health" });
+        expect(response.headers["cache-control"]).toBeUndefined();
+    });
+
+    it("serves the licences as text", async () => {
+        const response = await app.inject({ method: "GET", url: "/licenses/LICENSE.md" });
+        expect(response.statusCode).toBe(200);
+        expect(response.headers["content-type"]).toBe("text/plain; charset=utf-8");
+        expect(response.body).toBe("# EUPL-1.2");
     });
 });
 
