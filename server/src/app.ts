@@ -2,6 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import type { FrontendConfig } from "./config.ts";
+import { addSecurityHeaders } from "./security.ts";
 
 export type AppOptions = {
     db: PGlite;
@@ -12,6 +13,7 @@ export type AppOptions = {
 
 export function createApp({ db, staticDir, frontend = { brokerName: "", brokerUrl: "" }, logger = false }: AppOptions) {
     const app = Fastify({ logger });
+    addSecurityHeaders(app);
 
     app.get("/api/health", async (request, reply) => {
         try {
