@@ -44,7 +44,7 @@
 
 Aquila is a web application for the subscriptions of an NGSI-LD context broker. You describe what to watch, such as "notify `http://example.org/notify` when `pH > 8.5` on `WaterQualityObserved` inside this circle", and Aquila creates the subscription on the broker. From then on the broker itself sends a notification to that URI whenever an entity matches. Aquila shows which subscriptions exist, whether their notifications are delivered, and lets you edit, pause, resume and delete them.
 
-Aquila has no backend and no database. It runs in the browser and talks to the brokers you add, which store the subscriptions. It does not receive the notifications, and it does not store or forward context data.
+Aquila runs in the browser and talks to the brokers you add, which store the subscriptions. Its own small server serves the app and keeps a SQLite database for the features that need one; so far it stores nothing. Aquila does not receive the notifications, and it does not store or forward context data.
 
 ## Quick start
 
@@ -52,12 +52,13 @@ Run the container image, pointed at your broker:
 
 ```sh
 docker run --rm -p 2361:2361 \
+  -v aquila-data:/data \
   -e AQUILA_BROKER_URL=https://broker.example.com/ngsi-ld/v1 \
   -e AQUILA_BROKER_NAME="My broker" \
   ghcr.io/vela-tools/aquila:latest
 ```
 
-Open http://localhost:2361. The broker must allow Aquila's origin in its CORS settings, as [What the broker needs](https://vela-tools.github.io/aquila/docs/deployment#what-the-broker-needs) describes. More brokers can be added in the app, from the broker button in the header.
+Open http://localhost:2361. The `aquila-data` volume keeps the server's database across upgrades.
 
 Every image is signed and carries a build provenance attestation. Verify them with:
 
