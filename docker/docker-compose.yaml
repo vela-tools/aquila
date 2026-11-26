@@ -62,16 +62,6 @@ services:
       retries: 10
     restart: unless-stopped
 
-  server:
-    build:
-      context: ..
-      dockerfile: server/Dockerfile
-    image: aquila-server:local
-    volumes:
-      - server-data:/data
-    ports:
-      - "${SERVER_PORT:-2370}:2370"
-    restart: unless-stopped
   aquila:
     profiles: ["app"]
     build:
@@ -80,6 +70,8 @@ services:
     environment:
       AQUILA_BROKER_URL: ${AQUILA_BROKER_URL:-}
       AQUILA_BROKER_NAME: ${AQUILA_BROKER_NAME:-Local Scorpio}
+    volumes:
+      - aquila-data:/data
     ports:
       - "${AQUILA_PORT:-2362}:2361"
     depends_on:
@@ -90,4 +82,4 @@ services:
 volumes:
   postgres-data:
   receiver-data:
-  server-data:
+  aquila-data:
