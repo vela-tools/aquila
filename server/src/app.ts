@@ -1,4 +1,4 @@
-import type { PGlite } from "@electric-sql/pglite";
+import type { DatabaseSync } from "node:sqlite";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import type { FrontendConfig } from "./config.ts";
@@ -6,7 +6,7 @@ import { addSecurityHeaders } from "./security.ts";
 import { addFrontendCaching } from "./caching.ts";
 
 export type AppOptions = {
-    db: PGlite;
+    db: DatabaseSync;
     staticDir?: string;
     frontend?: FrontendConfig;
     logger?: boolean;
@@ -18,7 +18,7 @@ export function createApp({ db, staticDir, frontend = { brokerName: "", brokerUr
 
     app.get("/api/health", async (request, reply) => {
         try {
-            await db.query("select 1");
+            db.prepare("select 1").get();
             return { status: "ok" };
         } catch (error) {
             request.log.error(error, "the database did not answer");

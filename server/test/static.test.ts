@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { PGlite } from "@electric-sql/pglite";
+import type { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.ts";
 import { openDatabase } from "../src/db.ts";
@@ -9,7 +9,7 @@ import { SECURITY_HEADERS } from "../src/security.ts";
 
 describe("the frontend", () => {
     let dir: string;
-    let db: PGlite;
+    let db: DatabaseSync;
     let app: ReturnType<typeof createApp>;
 
     beforeAll(async () => {
@@ -19,7 +19,7 @@ describe("the frontend", () => {
         mkdirSync(join(dir, "licenses"));
         writeFileSync(join(dir, "licenses", "LICENSE.md"), "# EUPL-1.2");
         writeFileSync(join(dir, "assets", "app.js"), "console.log('aquila');");
-        db = await openDatabase();
+        db = openDatabase();
         app = createApp({
             db,
             staticDir: dir,
@@ -29,7 +29,7 @@ describe("the frontend", () => {
 
     afterAll(async () => {
         await app.close();
-        await db.close();
+        db.close();
         rmSync(dir, { recursive: true, force: true });
     });
 
@@ -126,7 +126,7 @@ describe("the frontend", () => {
 
 describe("without a frontend", () => {
     it("answers 404 at /", async () => {
-        const db = await openDatabase();
+        const db = openDatabase();
         const app = createApp({ db });
 
         const response = await app.inject({ method: "GET", url: "/" });
@@ -134,6 +134,6 @@ describe("without a frontend", () => {
         expect(config.statusCode).toBe(404);
         expect(response.statusCode).toBe(404);
         await app.close();
-        await db.close();
+        db.close();
     });
 });
