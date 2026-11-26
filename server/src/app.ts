@@ -3,6 +3,7 @@ import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import type { FrontendConfig } from "./config.ts";
 import { addSecurityHeaders } from "./security.ts";
+import { addFrontendCaching } from "./caching.ts";
 
 export type AppOptions = {
     db: PGlite;
@@ -26,7 +27,8 @@ export function createApp({ db, staticDir, frontend = { brokerName: "", brokerUr
     });
 
     if (staticDir) {
-        app.register(fastifyStatic, { root: staticDir });
+        addFrontendCaching(app);
+        app.register(fastifyStatic, { root: staticDir, cacheControl: false });
 
         app.get("/config.json", async (_request, reply) => {
             reply.header("cache-control", "no-store");
