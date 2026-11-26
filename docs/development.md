@@ -18,7 +18,7 @@ npm run dev
 
 `docker compose up -d` starts Scorpio at http://localhost:9090/ngsi-ld/v1, with its Postgres database, and a notification receiver at http://localhost:8099. Scorpio takes about a minute to start. `npm run dev` serves Aquila at http://localhost:2361 and opens it.
 
-Without a `/config.json`, Aquila selects `Local broker` at `http://localhost:9090/ngsi-ld/v1`, the default in `src/config.ts`. To start from another broker, create `public/config.json` with `brokerName` and `brokerUrl`. It is git-ignored. In the container, `nginx/40-aquila-config.sh` writes the same file from `AQUILA_BROKER_NAME` and `AQUILA_BROKER_URL` when the container starts.
+Without a `/config.json`, Aquila selects `Local broker` at `http://localhost:9090/ngsi-ld/v1`, the default in `src/config.ts`. To start from another broker, create `public/config.json` with `brokerName` and `brokerUrl`. It is git-ignored. In the image, the server serves the same file from `AQUILA_BROKER_NAME` and `AQUILA_BROKER_URL`.
 
 ## The local stack
 
@@ -46,17 +46,21 @@ PostGIS publishes amd64 images only, so ARM machines run the database emulated. 
 
 ## The Aquila server
 
-`server/` is an optional Node.js service for what Aquila cannot keep in the browser, such as subscriptions and their notification history. Node runs its TypeScript sources directly, with no build step. It keeps its data in a SQLite database, `aquila.db` in `AQUILA_DATA_DIR`, through Node's built-in `node:sqlite`, so it needs no database server and no native packages. It needs Node 24.15 or later. To back it up, copy `aquila.db` while the server is stopped.
+`server/` is Aquila's server, a Node.js service that runs its TypeScript sources directly, with no build step. In the image it serves the built app from `AQUILA_STATIC_DIR`, `/config.json`, the security headers, caching and compression that nginx served before. In development, Vite serves the app and the server only answers `/api`. So far that is `GET /api/health`, which checks that the database answers.
 
-So far it only answers `GET /api/health`, which checks that the database answers.
+It keeps its data in a SQLite database, `aquila.db` in `AQUILA_DATA_DIR`, through Node's built-in `node:sqlite`, so it needs no database server and no native packages. It needs Node 24.15 or later. To back it up, copy `aquila.db` while the server is stopped.
 
     npm ci --prefix server
     npm run dev --prefix server
 
+To try the server with the built app, run `npm run build` and start the server with `AQUILA_STATIC_DIR=../dist`.
+
 | Variable | Default | Purpose |
 |---|---|---|
-| `PORT` | `2370` | Port the server listens on |
+| `PORT` | `2370`, `2361` in the image | Port the server listens on |
 | `AQUILA_DATA_DIR` | `./data`, `/data` in the image | Directory of `aquila.db` |
+| `AQUILA_STATIC_DIR` | unset, `/app/public` in the image | Directory of the built app; without it the server only answers `/api` |
+| `AQUILA_BROKER_NAME`, `AQUILA_BROKER_URL` | empty | Broker the app selects on first load, served as `/config.json` |
 
 The `app` profile of the Compose stack runs the image, with the server's data in the `aquila-data` volume.
 
@@ -69,8 +73,8 @@ The `app` profile of the Compose stack runs the image, with the server's data in
 | `src/routes/` | TanStack Router file routes. `src/routeTree.gen.ts` is generated from them by the router plugin; do not edit it |
 | `src/components/` | Aquila's own components. The subscription list, editor and entity explorer come from `@vela-tools/ui` and `@vela-tools/ngsi` |
 | `test/` | Vitest tests, mirroring `src/` |
-| `nginx/` | The image's nginx configuration, the content security policy in `security-headers.conf`, and the start script that writes `/config.json` |
-| `server/` | The Aquila server, with its own `package.json`, tests and `Dockerfile` |
+| `server/` | The Aquila server, with its own `package.json` and tests |
+| `Dockerfile` | Builds the app and packages it with the server in one image |
 | `docker/` | The Compose stack and the notification receiver |
 
 ## Checks
