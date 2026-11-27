@@ -15,7 +15,7 @@ The [known limitations](https://vela-tools.github.io/aquila/docs/known-limitatio
 
 ## What Aquila stores and calls
 
-- **In the browser.** Aquila keeps the list of brokers, with the name, URL and JSON-LD context URL of each, and which one is selected, in the browser's local storage under `aquila.brokers`. It stores no credentials, and it sends no cookies or tokens to the brokers.
+- **In the browser and on the server.** Aquila keeps the list of brokers, with the name, URL and JSON-LD context URL of each, and which one is selected, in the browser's local storage under `aquila.brokers`. It also saves the brokers, without the selection, on its server, which shares them with every browser that opens Aquila. It stores no credentials, and it sends no cookies or tokens to the brokers.
 - **On the broker.** The subscriptions, with their notification URIs, are stored by the broker, not by Aquila. Everyone who can read the broker's subscriptions can read them.
 - **Calls.** The browser calls Aquila's own origin and the brokers in the list. The broker, not Aquila, calls the notification URI of a subscription, from the broker's network, and sends entity data to it.
 - **The container** runs Aquila's server as the unprivileged `node` user. It serves the built app, a `/config.json` built from `AQUILA_BROKER_URL` and `AQUILA_BROKER_NAME`, and the content security policy, and keeps a SQLite database, `aquila.db`, in the `/data` volume. The database holds no data yet. The container holds no secrets.

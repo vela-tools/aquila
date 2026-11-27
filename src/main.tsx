@@ -8,6 +8,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { AquilaProviders } from "./AquilaProviders";
 import { loadConfig } from "./config";
 import { routeTree } from "./routeTree.gen";
+import { loadServerBrokers } from "./server";
 
 const router = createRouter({
     routeTree,
@@ -22,11 +23,11 @@ declare module "@tanstack/react-router" {
     }
 }
 
-const config = await loadConfig();
+const [config, serverBrokers] = await Promise.all([loadConfig(), loadServerBrokers()]);
 
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
-        <AquilaProviders config={config}>
+        <AquilaProviders config={config} serverBrokers={serverBrokers}>
             <RouterProvider router={router} />
         </AquilaProviders>
     </StrictMode>,
