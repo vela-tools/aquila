@@ -5,15 +5,23 @@ import { addSecurityHeaders } from "./security.ts";
 import { addFrontendCaching } from "./caching.ts";
 import fastifyCompress from "@fastify/compress";
 import type { Db } from "./db.ts";
+import { brokerRoutes } from "./routes/brokers.ts";
 
 export type AppOptions = {
     db: Db;
     staticDir?: string;
     frontend?: FrontendConfig;
     logger?: boolean;
+    allowedBrokerUrls?: readonly string[];
 };
 
-export function createApp({ db, staticDir, frontend = { brokerName: "", brokerUrl: "" }, logger = false }: AppOptions) {
+export function createApp({
+    db,
+    staticDir,
+    frontend = { brokerName: "", brokerUrl: "" },
+    allowedBrokerUrls = [],
+    logger = false,
+}: AppOptions) {
     const app = Fastify({ logger });
     addSecurityHeaders(app);
     app.register(fastifyCompress);
@@ -27,6 +35,8 @@ export function createApp({ db, staticDir, frontend = { brokerName: "", brokerUr
             return reply.code(503).send({ status: "unavailable" });
         }
     });
+
+    app.register(brokerRoutes, { prefix: "/api", db, allowedBrokerUrls });
 
     if (staticDir) {
         addFrontendCaching(app);

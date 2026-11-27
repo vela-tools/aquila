@@ -10,6 +10,7 @@ export type ServerConfig = {
     dataDir: string;
     staticDir?: string;
     frontend: FrontendConfig;
+    allowedBrokerUrls: string[];
 };
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     const staticDir = env.AQUILA_STATIC_DIR?.trim();
@@ -21,6 +22,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
             brokerName: env.AQUILA_BROKER_NAME?.trim() ?? "",
             brokerUrl: env.AQUILA_BROKER_URL?.trim() ?? "",
         },
+        allowedBrokerUrls: (env.AQUILA_ALLOWED_BROKER_URLS ?? "")
+            .split(",")
+            .map((prefix) => prefix.trim())
+            .filter(Boolean),
     };
 }
 function port(value: string | undefined) {

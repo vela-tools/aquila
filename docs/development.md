@@ -63,6 +63,14 @@ To try the server with the built app, run `npm run build` and start the server w
 | `AQUILA_DATA_DIR` | `./data`, `/data` in the image | Directory of `aquila.db` |
 | `AQUILA_STATIC_DIR` | unset, `/app/public` in the image | Directory of the built app; without it the server only answers `/api` |
 | `AQUILA_BROKER_NAME`, `AQUILA_BROKER_URL` | empty | Broker the app selects on first load, served as `/config.json` |
+| `AQUILA_ALLOWED_BROKER_URLS` | empty, every http(s) URL | Comma-separated URL prefixes the brokers may start with. The server sends requests to the brokers from its own network, so set it where that network holds services the browsers should not reach |
+
+| Route | What it does |
+|---|---|
+| `GET /api/health` | Checks that the database answers |
+| `GET /api/brokers` | The brokers of the broker config, by name |
+| `PUT /api/brokers/:id` | Saves a broker: `name`, `url` and optionally `contextUrl` |
+| `DELETE /api/brokers/:id` | Removes a broker |
 
 The `app` profile of the Compose stack runs the image, with the server's data in the `aquila-data` volume.
 
