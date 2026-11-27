@@ -12,13 +12,13 @@ describe("GET /api/health", () => {
         expect(response.statusCode).toBe(200);
         expect(response.json()).toEqual({ status: "ok" });
         await app.close();
-        db.close();
+        db.$client.close();
     });
 
     it("answers 503 when the database is gone", async () => {
         const db = openDatabase();
         const app = createApp({ db });
-        db.close();
+        db.$client.close();
 
         const response = await app.inject({ method: "GET", url: "/api/health" });
 

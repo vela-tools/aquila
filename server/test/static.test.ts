@@ -1,16 +1,15 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.ts";
-import { openDatabase } from "../src/db.ts";
+import { openDatabase, type Db } from "../src/db.ts";
 import { SECURITY_HEADERS } from "../src/security.ts";
 import { gunzipSync } from "node:zlib";
 
 describe("the frontend", () => {
     let dir: string;
-    let db: DatabaseSync;
+    let db: Db;
     let app: ReturnType<typeof createApp>;
 
     beforeAll(async () => {
@@ -30,7 +29,7 @@ describe("the frontend", () => {
 
     afterAll(async () => {
         await app.close();
-        db.close();
+        db.$client.close();
         rmSync(dir, { recursive: true, force: true });
     });
 
@@ -162,6 +161,6 @@ describe("without a frontend", () => {
         expect(config.statusCode).toBe(404);
         expect(response.statusCode).toBe(404);
         await app.close();
-        db.close();
+        db.$client.close();
     });
 });
