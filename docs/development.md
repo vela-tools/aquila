@@ -52,6 +52,8 @@ It keeps its data in a SQLite database, `aquila.db` in `AQUILA_DATA_DIR`, throug
 
     npm ci --prefix server
     npm run dev --prefix server
+    
+The schema is `server/src/db/schema.ts`, through Drizzle ORM, and the server applies the migrations in `server/drizzle/` when it starts. After changing the schema, run `npm run db:generate --prefix server` and commit the new migration.
 
 To try the server with the built app, run `npm run build` and start the server with `AQUILA_STATIC_DIR=../dist`.
 

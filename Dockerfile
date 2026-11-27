@@ -31,6 +31,7 @@ ENV NODE_ENV=production \
 COPY --from=server-deps /app/node_modules ./node_modules
 COPY server/package.json ./
 COPY server/src ./src
+COPY server/drizzle ./drizzle
 COPY --from=app-dist / ./public
 COPY LICENSE.md NOTICE.md ./public/licenses/
 

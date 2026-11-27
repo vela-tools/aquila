@@ -1,13 +1,13 @@
-import type { DatabaseSync } from "node:sqlite";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import type { FrontendConfig } from "./config.ts";
 import { addSecurityHeaders } from "./security.ts";
 import { addFrontendCaching } from "./caching.ts";
 import fastifyCompress from "@fastify/compress";
+import type { Db } from "./db.ts";
 
 export type AppOptions = {
-    db: DatabaseSync;
+    db: Db;
     staticDir?: string;
     frontend?: FrontendConfig;
     logger?: boolean;
@@ -20,7 +20,7 @@ export function createApp({ db, staticDir, frontend = { brokerName: "", brokerUr
 
     app.get("/api/health", async (request, reply) => {
         try {
-            db.prepare("select 1").get();
+            db.$client.prepare("select 1").get();
             return { status: "ok" };
         } catch (error) {
             request.log.error(error, "the database did not answer");
