@@ -41,4 +41,15 @@ describe("loadConfig", () => {
                 .frontend,
         ).toEqual({ brokerName: "Local Scorpio", brokerUrl: "http://localhost:9091/ngsi-ld/v1" });
     });
+
+    it("allows every broker by default", () => {
+        expect(loadConfig({}).allowedBrokerUrls).toEqual([]);
+    });
+
+    it("takes the allowed brokers from AQUILA_ALLOWED_BROKER_URLS", () => {
+        expect(
+            loadConfig({ AQUILA_ALLOWED_BROKER_URLS: " https://a.example/ , http://localhost:9091/,," })
+                .allowedBrokerUrls,
+        ).toEqual(["https://a.example/", "http://localhost:9091/"]);
+    });
 });
