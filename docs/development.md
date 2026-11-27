@@ -46,7 +46,11 @@ PostGIS publishes amd64 images only, so ARM machines run the database emulated. 
 
 ## The Aquila server
 
-`server/` is Aquila's server, a Node.js service that runs its TypeScript sources directly, with no build step. In the image it serves the built app from `AQUILA_STATIC_DIR`, `/config.json`, the security headers, caching and compression that nginx served before. In development, Vite serves the app and the server only answers `/api`. So far that is `GET /api/health`, which checks that the database answers.
+`server/` is Aquila's server, a Node.js service that runs its TypeScript sources directly, with no build step. In the image it serves the built app from `AQUILA_STATIC_DIR`, `/config.json`, the security headers, caching and compression that nginx served before. 
+In development, Vite serves the app and the server only answers `/api`. So far that is `GET /api/health`, which checks that the database answers.
+
+`npm run dev` passes `/api` to the server at http://localhost:2370, or at `AQUILA_SERVER_URL`. Without a server, Aquila keeps the brokers in the browser only, as before.
+
 
 It keeps its data in a SQLite database, `aquila.db` in `AQUILA_DATA_DIR`, through Node's built-in `node:sqlite`, so it needs no database server and no native packages. It needs Node 24.15 or later. To back it up, copy `aquila.db` while the server is stopped.
 
@@ -85,6 +89,7 @@ The `app` profile of the Compose stack runs the image, with the server's data in
 | `test/` | Vitest tests, mirroring `src/` |
 | `server/` | The Aquila server, with its own `package.json` and tests |
 | `Dockerfile` | Builds the app and packages it with the server in one image |
+| `src/server.ts`, `src/ServerBrokerSync.tsx` | The client of the Aquila server, and the component that keeps the broker config in step with it |
 | `docker/` | The Compose stack and the notification receiver |
 
 ## Checks

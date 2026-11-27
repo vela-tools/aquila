@@ -28,6 +28,7 @@ export default defineConfig({
     server: {
         port: 2361,
         open: true,
+        proxy: { "/api": process.env.AQUILA_SERVER_URL ?? "http://localhost:2370" },
     },
     preview: {
         port: 2361,
