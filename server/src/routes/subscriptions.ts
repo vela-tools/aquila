@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { allows } from "../allowList.ts";
 import type { Db } from "../db.ts";
 import { relayOf, relaysById, removeRelay, saveRelay } from "../db/relays.ts";
 import { brokers } from "../db/schema.ts";
@@ -10,6 +11,7 @@ export type SubscriptionRoutesOptions = {
     db: Db;
     publicUrl: string | undefined;
     allowedBrokerUrls: readonly string[];
+    allowedEndpointUrls: readonly string[];
     fetch: typeof globalThis.fetch;
 };
 
@@ -47,7 +49,7 @@ function createdId(sent: Json, response: Response, answer: unknown) {
 }
 
 export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRoutesOptions> = async (app, options) => {
-    const { db, publicUrl, allowedBrokerUrls, fetch } = options;
+    const { db, publicUrl, allowedBrokerUrls, allowedEndpointUrls, fetch } = options;
 
     app.addContentTypeParser("application/ld+json", { parseAs: "string" }, app.getDefaultJsonParser("error", "error"));
 
@@ -59,7 +61,7 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRoutesOptions> =
                 .code(404)
                 .send({ statusCode: 404, error: "Not Found", message: `Unknown broker ${brokerId}.` });
         }
-        if (allowedBrokerUrls.length > 0 && !allowedBrokerUrls.some((prefix) => broker.url.startsWith(prefix))) {
+        if (!allows(allowedBrokerUrls, broker.url)) {
             return reply.code(403).send({
                 statusCode: 403,
                 error: "Forbidden",
@@ -81,6 +83,13 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRoutesOptions> =
             sent = request.body;
             const endpoint = endpointOf(sent);
             if (relayable(endpoint)) {
+                if (!allows(allowedEndpointUrls, String(endpoint.uri))) {
+                    return reply.code(400).send({
+                        statusCode: 400,
+                        error: "Bad Request",
+                        message: `${String(endpoint.uri)} is not on the server's list of allowed notification endpoints.`,
+                    });
+                }
                 const existing =
                     method === "PATCH" && subscriptionId ? await relayOf(db, { brokerId, subscriptionId }) : null;
                 relay = { relayId: existing?.relayId ?? randomUUID(), endpoint };

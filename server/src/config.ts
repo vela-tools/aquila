@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { prefixList } from "./allowList.ts";
 
 export type FrontendConfig = {
     brokerName: string;
@@ -11,6 +12,7 @@ export type ServerConfig = {
     staticDir?: string;
     frontend: FrontendConfig;
     allowedBrokerUrls: string[];
+    allowedEndpointUrls: string[];
     publicUrl?: string;
 };
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -23,10 +25,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
             brokerName: env.AQUILA_BROKER_NAME?.trim() ?? "",
             brokerUrl: env.AQUILA_BROKER_URL?.trim() ?? "",
         },
-        allowedBrokerUrls: (env.AQUILA_ALLOWED_BROKER_URLS ?? "")
-            .split(",")
-            .map((prefix) => prefix.trim())
-            .filter(Boolean),
+        allowedBrokerUrls: prefixList(env.AQUILA_ALLOWED_BROKER_URLS),
+        allowedEndpointUrls: prefixList(env.AQUILA_ALLOWED_ENDPOINT_URLS),
         publicUrl: publicUrl(env.AQUILA_PUBLIC_URL),
     };
 }

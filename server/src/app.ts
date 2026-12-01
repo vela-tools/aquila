@@ -15,6 +15,7 @@ export type AppOptions = {
     frontend?: FrontendConfig;
     logger?: boolean;
     allowedBrokerUrls?: readonly string[];
+    allowedEndpointUrls?: readonly string[];
     publicUrl?: string;
     fetch?: typeof globalThis.fetch;
 };
@@ -24,6 +25,7 @@ export function createApp({
     staticDir,
     frontend = { brokerName: "", brokerUrl: "" },
     allowedBrokerUrls = [],
+    allowedEndpointUrls = [],
     publicUrl,
     fetch = globalThis.fetch,
     logger = false,
@@ -43,8 +45,15 @@ export function createApp({
     });
 
     app.register(brokerRoutes, { prefix: "/api", db, allowedBrokerUrls });
-    app.register(subscriptionRoutes, { prefix: "/api", db, publicUrl, allowedBrokerUrls, fetch });
-    app.register(notifyRoutes, { prefix: "/api", db, fetch });
+    app.register(subscriptionRoutes, {
+        prefix: "/api",
+        db,
+        publicUrl,
+        allowedBrokerUrls,
+        allowedEndpointUrls,
+        fetch,
+    });
+    app.register(notifyRoutes, { prefix: "/api", db, fetch, allowedEndpointUrls });
 
     if (staticDir) {
         addFrontendCaching(app);

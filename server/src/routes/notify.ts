@@ -1,10 +1,12 @@
 import type { FastifyPluginAsync } from "fastify";
+import { allows } from "../allowList.ts";
 import type { Db } from "../db.ts";
 import { relayById } from "../db/relays.ts";
 
 export type NotifyRoutesOptions = {
     db: Db;
     fetch: typeof globalThis.fetch;
+    allowedEndpointUrls: readonly string[];
 };
 
 const DROPPED_HEADERS = new Set([
@@ -30,7 +32,10 @@ const params = {
     properties: { relayId: { type: "string", format: "uuid" } },
 } as const;
 
-export const notifyRoutes: FastifyPluginAsync<NotifyRoutesOptions> = async (app, { db, fetch }) => {
+export const notifyRoutes: FastifyPluginAsync<NotifyRoutesOptions> = async (
+    app,
+    { db, fetch, allowedEndpointUrls },
+) => {
     app.removeAllContentTypeParsers();
     app.addContentTypeParser("*", { parseAs: "buffer" }, (_request, body, done) => done(null, body));
 
@@ -44,6 +49,12 @@ export const notifyRoutes: FastifyPluginAsync<NotifyRoutesOptions> = async (app,
             });
         }
 
+        const uri = String(relay.endpoint.uri);
+        if (!allows(allowedEndpointUrls, uri)) {
+            request.log.warn(`notification for ${relay.subscriptionId} not delivered: ${uri} is no longer allowed`);
+            return reply.code(502).send();
+        }
+
         const headers: Record<string, string> = {};
         for (const [name, value] of Object.entries(request.headers)) {
             if (value === undefined || DROPPED_HEADERS.has(name)) continue;
@@ -53,7 +64,7 @@ export const notifyRoutes: FastifyPluginAsync<NotifyRoutesOptions> = async (app,
 
         let failure: string | null = null;
         try {
-            const response = await fetch(String(relay.endpoint.uri), {
+            const response = await fetch(uri, {
                 method: "POST",
                 headers,
                 body: new Uint8Array(body),
