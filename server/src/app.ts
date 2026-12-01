@@ -7,6 +7,7 @@ import fastifyCompress from "@fastify/compress";
 import type { Db } from "./db.ts";
 import { brokerRoutes } from "./routes/brokers.ts";
 import { subscriptionRoutes } from "./routes/subscriptions.ts";
+import { notifyRoutes } from "./routes/notify.ts";
 
 export type AppOptions = {
     db: Db;
@@ -43,6 +44,7 @@ export function createApp({
 
     app.register(brokerRoutes, { prefix: "/api", db, allowedBrokerUrls });
     app.register(subscriptionRoutes, { prefix: "/api", db, publicUrl, allowedBrokerUrls, fetch });
+    app.register(notifyRoutes, { prefix: "/api", db, fetch });
 
     if (staticDir) {
         addFrontendCaching(app);
