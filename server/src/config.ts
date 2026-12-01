@@ -15,6 +15,7 @@ export type ServerConfig = {
     allowedBrokerUrls: string[];
     allowedEndpointUrls: string[];
     brokerUrlMap: BrokerUrlMap;
+    retentionDays: number;
     publicUrl?: string;
 };
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -30,8 +31,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
         allowedBrokerUrls: prefixList(env.AQUILA_ALLOWED_BROKER_URLS),
         allowedEndpointUrls: prefixList(env.AQUILA_ALLOWED_ENDPOINT_URLS),
         brokerUrlMap: parseBrokerUrlMap(env.AQUILA_BROKER_URL_MAP),
+        retentionDays: retentionDays(env.AQUILA_NOTIFICATION_RETENTION_DAYS),
         publicUrl: publicUrl(env.AQUILA_PUBLIC_URL),
     };
+}
+
+function retentionDays(value: string | undefined) {
+    if (value === undefined || value.trim() === "") return 30;
+    const days = Number(value);
+    if (!Number.isInteger(days) || days < 0) {
+        throw new Error("AQUILA_NOTIFICATION_RETENTION_DAYS must be a whole number of days, or 0 to keep them");
+    }
+    return days;
 }
 
 function publicUrl(value: string | undefined) {

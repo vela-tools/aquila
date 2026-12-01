@@ -64,6 +64,7 @@ To try the server with the built app, run `npm run build` and start the server w
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `2370`, `2361` in the image | Port the server listens on |
+| `AQUILA_NOTIFICATION_RETENTION_DAYS` | `30` | Days the server keeps the notifications it forwarded; `0` keeps them for good. It removes older ones at start and every hour |
 | `AQUILA_DATA_DIR` | `./data`, `/data` in the image | Directory of `aquila.db` |
 | `AQUILA_STATIC_DIR` | unset, `/app/public` in the image | Directory of the built app; without it the server only answers `/api` |
 | `AQUILA_BROKER_NAME`, `AQUILA_BROKER_URL` | empty | Broker the app selects on first load, served as `/config.json` |
@@ -80,6 +81,7 @@ To try the server with the built app, run `npm run build` and start the server w
 | `/api/brokers/:id/ngsi-ld/v1/subscriptions[/:subscriptionId]` | `GET`, `POST`, `PATCH`, `DELETE` passed to the broker. An http(s) notification URI is relayed: the broker gets the server's notify address, and the server puts the user's endpoint back in what the broker returns |
 | `DELETE /api/brokers/:id` | Removes a broker |
 | `POST /api/notify/:relayId` | Where the brokers send the notifications of relayed subscriptions. The server forwards each one to the user's endpoint, and answers 204 when the endpoint took it or 502 when it did not, so the broker records the failure |
+| `GET /api/brokers/:id/notifications?subscriptionId=&limit=` | The notifications the server forwarded for the broker's subscriptions, newest first; `limit` is 1 to 1000, 100 by default |
 
 The `app` profile of the Compose stack runs the image, with the server's data in the `aquila-data` volume.
 

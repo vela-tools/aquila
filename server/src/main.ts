@@ -1,6 +1,7 @@
 import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { openDatabase } from "./db.ts";
+import { purgeNotifications } from "./db/notifications.ts";
 
 const config = loadConfig();
 const db = openDatabase(config.dataDir);
@@ -14,10 +15,25 @@ const app = createApp({
     publicUrl: config.publicUrl,
     logger: true,
 });
-app.addHook("onClose", async () => db.$client.close());
+
+const purge = async () => {
+    if (config.retentionDays === 0) return;
+    try {
+        const removed = await purgeNotifications(db, new Date(Date.now() - config.retentionDays * 86_400_000));
+        if (removed > 0) app.log.info(`removed ${removed} notification(s) older than ${config.retentionDays} days`);
+    } catch (error) {
+        app.log.error(error, "could not remove the old notifications");
+    }
+};
+const purgeTimer = setInterval(() => void purge(), 3_600_000);
+app.addHook("onClose", async () => {
+    clearInterval(purgeTimer);
+    db.$client.close();
+});
 
 await app.listen({ port: config.port, host: "0.0.0.0" });
 app.log.info(`data kept in ${config.dataDir}`);
+await purge();
 
 if (config.allowedBrokerUrls.length === 0) {
     app.log.warn("AQUILA_ALLOWED_BROKER_URLS is not set, so the server accepts brokers at any http(s) URL");
