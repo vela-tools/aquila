@@ -239,3 +239,52 @@ describe("subscriptions with an allow-list", () => {
         db.$client.close();
     });
 });
+
+describe("subscriptions with an endpoint allow-list", () => {
+    let db: Db;
+    let fetch: ReturnType<typeof vi.fn<typeof globalThis.fetch>>;
+    let app: ReturnType<typeof createApp>;
+
+    beforeEach(async () => {
+        db = openDatabase();
+        await db.insert(brokers).values({ id: "local", name: "Local", url: BROKER });
+        fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(null, { status: 201 }));
+        app = createApp({ db, publicUrl: "http://aquila:2361", allowedEndpointUrls: ["http://receiver:8099/"], fetch });
+    });
+
+    afterEach(async () => {
+        await app.close();
+        db.$client.close();
+    });
+
+    it("relays an endpoint on the list", async () => {
+        const response = await app.inject({
+            method: "POST",
+            url: BASE,
+            payload: subscription(USER_ENDPOINT, { id: "urn:sub:ok" }),
+        });
+        expect(response.statusCode).toBe(201);
+        expect(fetch).toHaveBeenCalledOnce();
+    });
+
+    it("refuses an endpoint that is not on the list, before it reaches the broker", async () => {
+        const response = await app.inject({
+            method: "POST",
+            url: BASE,
+            payload: subscription({ uri: "http://169.254.169.254/latest" }),
+        });
+        expect(response.statusCode).toBe(400);
+        expect(response.json().message).toContain("not on the server's list of allowed notification endpoints");
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("refuses a change to such an endpoint too", async () => {
+        const response = await app.inject({
+            method: "PATCH",
+            url: `${BASE}/urn:sub:1`,
+            payload: { notification: { endpoint: { uri: "http://10.0.0.5/admin" } } },
+        });
+        expect(response.statusCode).toBe(400);
+        expect(fetch).not.toHaveBeenCalled();
+    });
+});

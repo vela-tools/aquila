@@ -9,6 +9,7 @@ const app = createApp({
     staticDir: config.staticDir,
     frontend: config.frontend,
     allowedBrokerUrls: config.allowedBrokerUrls,
+    allowedEndpointUrls: config.allowedEndpointUrls,
     publicUrl: config.publicUrl,
     logger: true,
 });
@@ -19,6 +20,9 @@ app.log.info(`data kept in ${config.dataDir}`);
 
 if (config.allowedBrokerUrls.length === 0) {
     app.log.warn("AQUILA_ALLOWED_BROKER_URLS is not set, so the server accepts brokers at any http(s) URL");
+}
+if (config.allowedEndpointUrls.length === 0) {
+    app.log.warn("AQUILA_ALLOWED_ENDPOINT_URLS is not set, so the server forwards notifications to any http(s) URL");
 }
 
 const stop = async () => {

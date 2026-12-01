@@ -66,4 +66,14 @@ describe("loadConfig", () => {
     it.each(["aquila:2361", "ftp://aquila", "http://"])("rejects AQUILA_PUBLIC_URL=%s", (value) => {
         expect(() => loadConfig({ AQUILA_PUBLIC_URL: value })).toThrow("AQUILA_PUBLIC_URL");
     });
+    it("allows every notification endpoint by default", () => {
+        expect(loadConfig({}).allowedEndpointUrls).toEqual([]);
+    });
+
+    it("takes the allowed endpoints from AQUILA_ALLOWED_ENDPOINT_URLS", () => {
+        expect(
+            loadConfig({ AQUILA_ALLOWED_ENDPOINT_URLS: "https://hooks.example.com/, http://receiver:8099/" })
+                .allowedEndpointUrls,
+        ).toEqual(["https://hooks.example.com/", "http://receiver:8099/"]);
+    });
 });

@@ -111,3 +111,29 @@ describe("POST /api/notify/:relayId", () => {
         expect(calls).toEqual([]);
     });
 });
+
+describe("POST /api/notify/:relayId with an endpoint allow-list", () => {
+    it("does not forward to an endpoint that is no longer allowed", async () => {
+        const db = openDatabase();
+        await saveRelay(db, {
+            brokerId: "local",
+            subscriptionId: "urn:sub:1",
+            relayId: RELAY_ID,
+            endpoint: { uri: "http://10.0.0.5/admin" },
+        });
+        const fetch = vi.fn<typeof globalThis.fetch>();
+        const app = createApp({ db, allowedEndpointUrls: ["http://receiver:8099/"], fetch });
+
+        const response = await app.inject({
+            method: "POST",
+            url: `/api/notify/${RELAY_ID}`,
+            headers: { "content-type": "application/json" },
+            payload: JSON.stringify(NOTIFICATION),
+        });
+
+        expect(response.statusCode).toBe(502);
+        expect(fetch).not.toHaveBeenCalled();
+        await app.close();
+        db.$client.close();
+    });
+});

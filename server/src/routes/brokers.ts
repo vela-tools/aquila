@@ -1,5 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
+import { allows } from "../allowList.ts";
 import type { Db } from "../db.ts";
 import { brokers } from "../db/schema.ts";
 
@@ -28,9 +29,6 @@ const body = {
 } as const;
 
 export const brokerRoutes: FastifyPluginAsync<BrokerRoutesOptions> = async (app, { db, allowedBrokerUrls }) => {
-    const allowed = (url: string) =>
-        allowedBrokerUrls.length === 0 || allowedBrokerUrls.some((prefix) => url.startsWith(prefix));
-
     app.get("/brokers", async () => {
         const rows = await db.select().from(brokers).orderBy(asc(brokers.name), asc(brokers.id));
         return rows.map(({ id, name, url, contextUrl }) => ({ id, name, url, ...(contextUrl ? { contextUrl } : {}) }));
@@ -44,7 +42,7 @@ export const brokerRoutes: FastifyPluginAsync<BrokerRoutesOptions> = async (app,
             const name = request.body.name.trim();
             const url = request.body.url.trim();
             const contextUrl = request.body.contextUrl?.trim() || null;
-            if (!allowed(url)) {
+            if (!allows(allowedBrokerUrls, url)) {
                 return reply.code(400).send({
                     statusCode: 400,
                     error: "Bad Request",
