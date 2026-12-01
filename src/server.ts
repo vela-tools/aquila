@@ -39,3 +39,6 @@ export async function removeServerBroker(id: string) {
     const response = await fetch(`/api/brokers/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!response.ok) throw new Error(`The Aquila server answered ${response.status} when removing a broker.`);
 }
+
+export const serverBrokerUrl = (brokerId: string) =>
+    `${window.location.origin}/api/brokers/${encodeURIComponent(brokerId)}/ngsi-ld/v1`;

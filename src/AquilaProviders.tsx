@@ -2,7 +2,12 @@ import { useState, type ReactNode } from "react";
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { theme } from "@vela-tools/ui";
-import { BROKER_STORAGE_KEY, createAdapters as createBrokerAdapters, defaultBrokers } from "./brokers";
+import {
+    BROKER_STORAGE_KEY,
+    createAdapters as createBrokerAdapters,
+    createServerAdapters,
+    defaultBrokers,
+} from "./brokers";
 import type { AquilaConfig } from "./config";
 import { NgsiBrokersProvider, type NgsiBroker, type NgsiBrokersProviderProps } from "@vela-tools/ngsi";
 import { ServerBrokerSync } from "./ServerBrokerSync";
@@ -18,7 +23,7 @@ export type AquilaProvidersProps = {
 export function AquilaProviders({
     config,
     serverBrokers = null,
-    createAdapters = createBrokerAdapters,
+    createAdapters = serverBrokers ? createServerAdapters : createBrokerAdapters,
     queryClient,
     children,
 }: AquilaProvidersProps) {
