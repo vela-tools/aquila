@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.ts";
 import { openDatabase, type Db } from "../src/db.ts";
 import { saveRelay } from "../src/db/relays.ts";
+import { notifications } from "../src/db/schema.ts";
 
 const RELAY_ID = "0b6f3c1e-8f2a-4a8e-9d1c-2f0e5b7a9c3d";
 const NOTIFICATION = {
@@ -99,6 +100,60 @@ describe("POST /api/notify/:relayId", () => {
         expect((await notify()).statusCode).toBe(502);
     });
 
+    const history = () => db.select().from(notifications);
+
+    it("records a delivered notification", async () => {
+        await notify();
+
+        const [row] = await history();
+        expect(row).toMatchObject({
+            brokerId: "local",
+            subscriptionId: "urn:sub:1",
+            status: "delivered",
+            responseStatus: 200,
+            error: null,
+            payload: NOTIFICATION,
+            notifiedAt: new Date("2026-12-01T10:00:00.000Z"),
+        });
+        expect(row!.receivedAt).toBeInstanceOf(Date);
+    });
+
+    it("records a failed notification with the reason", async () => {
+        answer = () => new Response("Internal error", { status: 500 });
+        await notify();
+
+        expect(await history()).toMatchObject([
+            { status: "failed", responseStatus: 500, error: "the endpoint answered 500" },
+        ]);
+    });
+
+    it("records a notification the endpoint never got", async () => {
+        answer = () => {
+            throw new TypeError("fetch failed");
+        };
+        await notify();
+
+        const [row] = await history();
+        expect(row).toMatchObject({ status: "failed", responseStatus: null });
+        expect(row!.error).toContain("could not be reached");
+    });
+
+    it("keeps a body that is not JSON as text", async () => {
+        await app.inject({
+            method: "POST",
+            url: `/api/notify/${RELAY_ID}`,
+            headers: { "content-type": "text/plain" },
+            payload: "not json",
+        });
+
+        expect(await history()).toMatchObject([{ payload: { body: "not json" }, notifiedAt: null }]);
+    });
+
+    it("records nothing for an address no subscription is relayed to", async () => {
+        await notify("7d1e2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b");
+        expect(await history()).toEqual([]);
+    });
+
     it("answers 404 for an address no subscription is relayed to", async () => {
         const response = await notify("7d1e2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b");
         expect(response.statusCode).toBe(404);
@@ -133,6 +188,9 @@ describe("POST /api/notify/:relayId with an endpoint allow-list", () => {
 
         expect(response.statusCode).toBe(502);
         expect(fetch).not.toHaveBeenCalled();
+        const [row] = await db.select().from(notifications);
+        expect(row).toMatchObject({ status: "failed", responseStatus: null });
+        expect(row!.error).toContain("no longer on the server's list");
         await app.close();
         db.$client.close();
     });

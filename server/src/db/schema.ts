@@ -1,4 +1,5 @@
-import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { randomUUID } from "node:crypto";
+import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const brokers = sqliteTable("brokers", {
     id: text("id").primaryKey(),
@@ -25,4 +26,24 @@ export const subscriptions = sqliteTable(
             .$defaultFn(() => new Date()),
     },
     (table) => [primaryKey({ columns: [table.brokerId, table.subscriptionId] })],
+);
+
+export const notifications = sqliteTable(
+    "notifications",
+    {
+        id: text("id")
+            .primaryKey()
+            .$defaultFn(() => randomUUID()),
+        brokerId: text("broker_id").notNull(),
+        subscriptionId: text("subscription_id").notNull(),
+        receivedAt: integer("received_at", { mode: "timestamp_ms" })
+            .notNull()
+            .$defaultFn(() => new Date()),
+        notifiedAt: integer("notified_at", { mode: "timestamp_ms" }),
+        status: text("status", { enum: ["delivered", "failed"] }).notNull(),
+        responseStatus: integer("response_status"),
+        error: text("error"),
+        payload: text("payload", { mode: "json" }).$type<unknown>(),
+    },
+    (table) => [index("notifications_subscription_idx").on(table.brokerId, table.subscriptionId, table.receivedAt)],
 );
