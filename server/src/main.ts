@@ -9,6 +9,7 @@ const app = createApp({
     staticDir: config.staticDir,
     frontend: config.frontend,
     allowedBrokerUrls: config.allowedBrokerUrls,
+    publicUrl: config.publicUrl,
     logger: true,
 });
 app.addHook("onClose", async () => db.$client.close());

@@ -75,6 +75,7 @@ To try the server with the built app, run `npm run build` and start the server w
 | `GET /api/health` | Checks that the database answers |
 | `GET /api/brokers` | The brokers of the broker config, by name |
 | `PUT /api/brokers/:id` | Saves a broker: `name`, `url` and optionally `contextUrl` |
+| `/api/brokers/:id/ngsi-ld/v1/subscriptions[/:subscriptionId]` | `GET`, `POST`, `PATCH`, `DELETE` passed to the broker. An http(s) notification URI is relayed: the broker gets the server's notify address, and the server puts the user's endpoint back in what the broker returns |
 | `DELETE /api/brokers/:id` | Removes a broker |
 
 The `app` profile of the Compose stack runs the image, with the server's data in the `aquila-data` volume.
