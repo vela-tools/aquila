@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadServerBrokers, removeServerBroker, saveServerBroker } from "../src/server";
+import { loadServerBrokers, removeServerBroker, saveServerBroker, serverBrokerUrl } from "../src/server";
 
 function serve(response: Response | Error) {
     const fetch = vi.fn<typeof globalThis.fetch>(async () => {
@@ -74,5 +74,11 @@ describe("removeServerBroker", () => {
         const fetch = serve(new Response(null, { status: 204 }));
         await removeServerBroker("broker-1");
         expect(fetch).toHaveBeenCalledWith("/api/brokers/broker-1", { method: "DELETE" });
+    });
+});
+
+describe("serverBrokerUrl", () => {
+    it("is the broker's NGSI-LD address on the server, on Aquila's own origin", () => {
+        expect(serverBrokerUrl("broker 1")).toBe(`${window.location.origin}/api/brokers/broker%201/ngsi-ld/v1`);
     });
 });
