@@ -43,8 +43,9 @@
 ## How it works
 
 Aquila is a web application for the subscriptions of an NGSI-LD context broker. You describe what to watch, such as "notify `http://example.org/notify` when `pH > 8.5` on `WaterQualityObserved` inside this circle", and Aquila creates the subscription on the broker. From then on the broker itself sends a notification to that URI whenever an entity matches. Aquila shows which subscriptions exist, whether their notifications are delivered, and lets you edit, pause, resume and delete them.
+From then on the broker sends a notification whenever an entity matches, through Aquila, which forwards it to that URI.
 
-Aquila runs in the browser and talks to the brokers you add, which store the subscriptions. Its own small server serves the app and keeps a SQLite database for the features that need one; so far it stores nothing. Aquila does not receive the notifications, and it does not store or forward context data.
+Aquila runs in the browser and talks to the brokers you add, which store the subscriptions. Its own small server serves the app and passes the subscriptions on to the broker. For a subscription with an http(s) URI, the server gives the broker its own address instead, receives the notifications and forwards each one to your URI, so it sees what the broker sends. It keeps the brokers and the URIs of the subscriptions in a SQLite database, but not the context data.
 
 ## Quick start
 
