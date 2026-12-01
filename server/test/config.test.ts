@@ -76,4 +76,13 @@ describe("loadConfig", () => {
                 .allowedEndpointUrls,
         ).toEqual(["https://hooks.example.com/", "http://receiver:8099/"]);
     });
+    it("maps no broker URL by default", () => {
+        expect(loadConfig({}).brokerUrlMap).toEqual([]);
+    });
+
+    it("takes AQUILA_BROKER_URL_MAP", () => {
+        expect(
+            loadConfig({ AQUILA_BROKER_URL_MAP: "http://localhost:9091/=http://scorpio:9090/" }).brokerUrlMap,
+        ).toEqual([["http://localhost:9091/", "http://scorpio:9090/"]]);
+    });
 });

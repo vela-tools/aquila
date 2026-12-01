@@ -69,6 +69,7 @@ To try the server with the built app, run `npm run build` and start the server w
 | `AQUILA_BROKER_NAME`, `AQUILA_BROKER_URL` | empty | Broker the app selects on first load, served as `/config.json` |
 | `AQUILA_ALLOWED_BROKER_URLS` | empty, every http(s) URL | Comma-separated URL prefixes the brokers may start with. The server sends requests to the brokers from its own network, so set it where that network holds services the browsers should not reach |
 | `AQUILA_ALLOWED_ENDPOINT_URLS` | empty, every http(s) URL | Comma-separated URL prefixes the notification endpoints of relayed subscriptions may start with. The server forwards the notifications from its own network, so set it where that network holds services the browsers should not reach |
+| `AQUILA_BROKER_URL_MAP` | empty | Comma-separated `from=to` URL prefixes, for brokers the server reaches at another address than the browsers do. The Compose stack maps `http://localhost:9090/` to `http://scorpio:9090/` |
 | `AQUILA_PUBLIC_URL` | the address of the request | Address the brokers reach Aquila at, written into the subscriptions Aquila relays. Set it when the brokers reach Aquila at another address than the browsers do |
 
 | Route | What it does |

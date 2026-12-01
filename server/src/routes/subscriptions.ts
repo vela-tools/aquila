@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { allows } from "../allowList.ts";
+import { serverUrlOf, type BrokerUrlMap } from "../brokerUrl.ts";
 import type { Db } from "../db.ts";
 import { relayOf, relaysById, removeRelay, saveRelay } from "../db/relays.ts";
 import { brokers } from "../db/schema.ts";
@@ -12,6 +13,7 @@ export type SubscriptionRoutesOptions = {
     publicUrl: string | undefined;
     allowedBrokerUrls: readonly string[];
     allowedEndpointUrls: readonly string[];
+    brokerUrlMap: BrokerUrlMap;
     fetch: typeof globalThis.fetch;
 };
 
@@ -49,7 +51,7 @@ function createdId(sent: Json, response: Response, answer: unknown) {
 }
 
 export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRoutesOptions> = async (app, options) => {
-    const { db, publicUrl, allowedBrokerUrls, allowedEndpointUrls, fetch } = options;
+    const { db, publicUrl, allowedBrokerUrls, allowedEndpointUrls, brokerUrlMap, fetch } = options;
 
     app.addContentTypeParser("application/ld+json", { parseAs: "string" }, app.getDefaultJsonParser("error", "error"));
 
@@ -106,7 +108,7 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRoutesOptions> =
             if (typeof value === "string") headers[name] = value;
         }
         const search = request.url.includes("?") ? request.url.slice(request.url.indexOf("?")) : "";
-        const target = `${broker.url.replace(/\/+$/, "")}/subscriptions${subscriptionId ? `/${encodeURIComponent(subscriptionId)}` : ""}${search}`;
+        const target = `${serverUrlOf(brokerUrlMap, broker.url).replace(/\/+$/, "")}/subscriptions${subscriptionId ? `/${encodeURIComponent(subscriptionId)}` : ""}${search}`;
 
         let response: Response;
         try {
@@ -117,6 +119,7 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRoutesOptions> =
                 signal: AbortSignal.timeout(BROKER_TIMEOUT_MS),
             });
         } catch (error) {
+            request.log.warn(`broker ${broker.name} at ${target} did not answer: ${(error as Error).message}`);
             return reply.code(502).send({
                 statusCode: 502,
                 error: "Bad Gateway",
