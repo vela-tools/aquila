@@ -6,6 +6,7 @@ import { addFrontendCaching } from "./caching.ts";
 import fastifyCompress from "@fastify/compress";
 import type { Db } from "./db.ts";
 import { brokerRoutes } from "./routes/brokers.ts";
+import { subscriptionRoutes } from "./routes/subscriptions.ts";
 
 export type AppOptions = {
     db: Db;
@@ -13,6 +14,8 @@ export type AppOptions = {
     frontend?: FrontendConfig;
     logger?: boolean;
     allowedBrokerUrls?: readonly string[];
+    publicUrl?: string;
+    fetch?: typeof globalThis.fetch;
 };
 
 export function createApp({
@@ -20,6 +23,8 @@ export function createApp({
     staticDir,
     frontend = { brokerName: "", brokerUrl: "" },
     allowedBrokerUrls = [],
+    publicUrl,
+    fetch = globalThis.fetch,
     logger = false,
 }: AppOptions) {
     const app = Fastify({ logger });
@@ -37,6 +42,7 @@ export function createApp({
     });
 
     app.register(brokerRoutes, { prefix: "/api", db, allowedBrokerUrls });
+    app.register(subscriptionRoutes, { prefix: "/api", db, publicUrl, allowedBrokerUrls, fetch });
 
     if (staticDir) {
         addFrontendCaching(app);
