@@ -10,6 +10,7 @@ const app = createApp({
     frontend: config.frontend,
     allowedBrokerUrls: config.allowedBrokerUrls,
     allowedEndpointUrls: config.allowedEndpointUrls,
+    brokerUrlMap: config.brokerUrlMap,
     publicUrl: config.publicUrl,
     logger: true,
 });

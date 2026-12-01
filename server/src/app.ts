@@ -4,6 +4,7 @@ import type { FrontendConfig } from "./config.ts";
 import { addSecurityHeaders } from "./security.ts";
 import { addFrontendCaching } from "./caching.ts";
 import fastifyCompress from "@fastify/compress";
+import type { BrokerUrlMap } from "./brokerUrl.ts";
 import type { Db } from "./db.ts";
 import { brokerRoutes } from "./routes/brokers.ts";
 import { subscriptionRoutes } from "./routes/subscriptions.ts";
@@ -16,6 +17,7 @@ export type AppOptions = {
     logger?: boolean;
     allowedBrokerUrls?: readonly string[];
     allowedEndpointUrls?: readonly string[];
+    brokerUrlMap?: BrokerUrlMap;
     publicUrl?: string;
     fetch?: typeof globalThis.fetch;
 };
@@ -26,6 +28,7 @@ export function createApp({
     frontend = { brokerName: "", brokerUrl: "" },
     allowedBrokerUrls = [],
     allowedEndpointUrls = [],
+    brokerUrlMap = [],
     publicUrl,
     fetch = globalThis.fetch,
     logger = false,
@@ -51,6 +54,7 @@ export function createApp({
         publicUrl,
         allowedBrokerUrls,
         allowedEndpointUrls,
+        brokerUrlMap,
         fetch,
     });
     app.register(notifyRoutes, { prefix: "/api", db, fetch, allowedEndpointUrls });

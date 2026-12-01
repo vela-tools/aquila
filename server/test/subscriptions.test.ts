@@ -288,3 +288,24 @@ describe("subscriptions with an endpoint allow-list", () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 });
+
+describe("subscriptions of a broker the server reaches at another address", () => {
+    it("calls the broker at the mapped address", async () => {
+        const db = openDatabase();
+        await db.insert(brokers).values({ id: "local", name: "Local", url: "http://localhost:9091/ngsi-ld/v1" });
+        const fetch = vi.fn<typeof globalThis.fetch>(
+            async () => new Response("[]", { status: 200, headers: { "content-type": "application/json" } }),
+        );
+        const app = createApp({
+            db,
+            brokerUrlMap: [["http://localhost:9091/", "http://scorpio:9090/"]],
+            fetch,
+        });
+
+        await app.inject({ method: "GET", url: BASE });
+
+        expect(String(fetch.mock.calls[0]![0])).toBe("http://scorpio:9090/ngsi-ld/v1/subscriptions");
+        await app.close();
+        db.$client.close();
+    });
+});
