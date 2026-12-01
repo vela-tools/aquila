@@ -52,4 +52,18 @@ describe("loadConfig", () => {
                 .allowedBrokerUrls,
         ).toEqual(["https://a.example/", "http://localhost:9091/"]);
     });
+
+    it("leaves the public address unset by default", () => {
+        expect(loadConfig({}).publicUrl).toBeUndefined();
+    });
+
+    it("takes AQUILA_PUBLIC_URL without a trailing slash", () => {
+        expect(loadConfig({ AQUILA_PUBLIC_URL: " https://aquila.example.com/tools/ " }).publicUrl).toBe(
+            "https://aquila.example.com/tools",
+        );
+    });
+
+    it.each(["aquila:2361", "ftp://aquila", "http://"])("rejects AQUILA_PUBLIC_URL=%s", (value) => {
+        expect(() => loadConfig({ AQUILA_PUBLIC_URL: value })).toThrow("AQUILA_PUBLIC_URL");
+    });
 });

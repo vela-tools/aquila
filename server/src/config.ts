@@ -11,6 +11,7 @@ export type ServerConfig = {
     staticDir?: string;
     frontend: FrontendConfig;
     allowedBrokerUrls: string[];
+    publicUrl?: string;
 };
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     const staticDir = env.AQUILA_STATIC_DIR?.trim();
@@ -26,8 +27,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
             .split(",")
             .map((prefix) => prefix.trim())
             .filter(Boolean),
+        publicUrl: publicUrl(env.AQUILA_PUBLIC_URL),
     };
 }
+
+function publicUrl(value: string | undefined) {
+    const url = value?.trim().replace(/\/+$/, "");
+    if (!url) return undefined;
+    if (!/^https?:\/\/[^/]/.test(url)) throw new Error("AQUILA_PUBLIC_URL must be an http or https URL");
+    return url;
+}
+
 function port(value: string | undefined) {
     if (value === undefined || value.trim() === "") return 2370;
     const parsed = Number(value);
