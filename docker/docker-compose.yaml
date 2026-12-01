@@ -70,6 +70,7 @@ services:
     environment:
       AQUILA_BROKER_URL: ${AQUILA_BROKER_URL:-}
       AQUILA_BROKER_NAME: ${AQUILA_BROKER_NAME:-Local Scorpio}
+      AQUILA_PUBLIC_URL: http://aquila:2361
     volumes:
       - aquila-data:/data
     ports:
