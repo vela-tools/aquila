@@ -1,6 +1,6 @@
 # Security policy
 
-Aquila runs in the browser with direct access to the context brokers its users add. It reads their entities and creates, changes and deletes subscriptions, and every subscription makes the broker send entity data to a URI. A flaw in Aquila can therefore expose context data, send it to the wrong place, or change what a broker does without the user knowing. This document explains how to report security vulnerabilities in Aquila responsibly.
+Aquila runs in the browser with direct access to the context brokers its users add, and its server passes their subscriptions on and forwards their notifications. It reads their entities and creates, changes and deletes subscriptions, and every subscription makes the broker send entity data, through Aquila's server, to a URI. A flaw in Aquila can therefore expose context data, send it to the wrong place, or change what a broker does without the user knowing. This document explains how to report security vulnerabilities in Aquila responsibly.
 
 ---
 
@@ -16,9 +16,10 @@ The [known limitations](https://vela-tools.github.io/aquila/docs/known-limitatio
 ## What Aquila stores and calls
 
 - **In the browser and on the server.** Aquila keeps the list of brokers, with the name, URL and JSON-LD context URL of each, and which one is selected, in the browser's local storage under `aquila.brokers`. It also saves the brokers, without the selection, on its server, which shares them with every browser that opens Aquila. It stores no credentials, and it sends no cookies or tokens to the brokers.
-- **On the broker.** The subscriptions, with their notification URIs, are stored by the broker, not by Aquila. Everyone who can read the broker's subscriptions can read them.
-- **Calls.** The browser calls Aquila's own origin and the brokers in the list. The broker, not Aquila, calls the notification URI of a subscription, from the broker's network, and sends entity data to it.
-- **The container** runs Aquila's server as the unprivileged `node` user. It serves the built app, a `/config.json` built from `AQUILA_BROKER_URL` and `AQUILA_BROKER_NAME`, and the content security policy, and keeps a SQLite database, `aquila.db`, in the `/data` volume. The database holds no data yet. The container holds no secrets.
+- **On the broker.** The subscriptions are stored by the broker. For a subscription with an http(s) notification URI, the broker holds Aquila's notify address, `<AQUILA_PUBLIC_URL>/api/notify/<id>`, instead of the user's URI. Everyone who can read the broker's subscriptions can read them.
+- **On the server.** Aquila's server keeps, for each subscription it relays, the user's notification endpoint and the id the broker sends notifications to. It does not keep the notifications or any other context data.
+- **Calls.** The browser calls Aquila's own origin and the brokers in the list for entities and types; its subscription requests go to Aquila's server, which passes them to the broker. The broker sends the notifications to Aquila's server, which forwards each one, from the server's network, to the user's URI. `AQUILA_ALLOWED_BROKER_URLS` and `AQUILA_ALLOWED_ENDPOINT_URLS` limit which brokers and which URIs the server calls; without them it calls any http(s) URL, so set them where the server's network holds services the users should not reach.
+- **The container** runs Aquila's server as the unprivileged `node` user. It serves the built app, a `/config.json` built from `AQUILA_BROKER_URL` and `AQUILA_BROKER_NAME`, and the content security policy, and keeps its SQLite database, `aquila.db`, in the `/data` volume. The container holds no secrets.
 ---
 
 ## Supported versions
@@ -34,7 +35,7 @@ Only the latest release receives security fixes during the beta.
 Report privately through [GitHub private vulnerability reporting](https://github.com/vela-tools/aquila/security/advisories/new), with:
 
 - A description of the vulnerability
-- Steps to reproduce, including the broker and its version, the brokers added in the app, the container environment (`AQUILA_BROKER_URL`, `AQUILA_BROKER_NAME`), and the requests the browser sent
+- Steps to reproduce, including the broker and its version, the brokers added in the app, the container environment (the `AQUILA_*` settings), and the requests the browser sent
 - The version shown next to Aquila in the header, or the image tag you run
 - Any potential impact you have identified
 - Optionally, a suggested fix
@@ -74,6 +75,7 @@ This security policy covers:
 - Code and dependencies in this repository
 - Build and release artefacts published from this repository
 - Documentation that could mislead users into insecure configurations
+- Requests from Aquila's server to a broker or a notification URI that `AQUILA_ALLOWED_BROKER_URLS` or `AQUILA_ALLOWED_ENDPOINT_URLS` does not allow, or notifications forwarded anywhere other than the subscription's own URI
 
 In Aquila, that includes in particular:
 
