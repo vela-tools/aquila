@@ -9,6 +9,7 @@ import type { Db } from "./db.ts";
 import { brokerRoutes } from "./routes/brokers.ts";
 import { subscriptionRoutes } from "./routes/subscriptions.ts";
 import { notifyRoutes } from "./routes/notify.ts";
+import { notificationRoutes } from "./routes/notifications.ts";
 
 export type AppOptions = {
     db: Db;
@@ -58,6 +59,7 @@ export function createApp({
         fetch,
     });
     app.register(notifyRoutes, { prefix: "/api", db, fetch, allowedEndpointUrls });
+    app.register(notificationRoutes, { prefix: "/api", db });
 
     if (staticDir) {
         addFrontendCaching(app);

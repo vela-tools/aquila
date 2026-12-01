@@ -85,4 +85,19 @@ describe("loadConfig", () => {
             loadConfig({ AQUILA_BROKER_URL_MAP: "http://localhost:9091/=http://scorpio:9090/" }).brokerUrlMap,
         ).toEqual([["http://localhost:9091/", "http://scorpio:9090/"]]);
     });
+
+    it("keeps notifications for 30 days by default", () => {
+        expect(loadConfig({}).retentionDays).toBe(30);
+    });
+
+    it("takes AQUILA_NOTIFICATION_RETENTION_DAYS, with 0 for good", () => {
+        expect(loadConfig({ AQUILA_NOTIFICATION_RETENTION_DAYS: "7" }).retentionDays).toBe(7);
+        expect(loadConfig({ AQUILA_NOTIFICATION_RETENTION_DAYS: "0" }).retentionDays).toBe(0);
+    });
+
+    it.each(["-1", "1.5", "week"])("rejects AQUILA_NOTIFICATION_RETENTION_DAYS=%s", (value) => {
+        expect(() => loadConfig({ AQUILA_NOTIFICATION_RETENTION_DAYS: value })).toThrow(
+            "AQUILA_NOTIFICATION_RETENTION_DAYS",
+        );
+    });
 });
