@@ -1,4 +1,4 @@
-import type { NgsiBroker } from "@vela-tools/ngsi";
+import type { NgsiBroker, Notification, NotificationSource } from "@vela-tools/ngsi";
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
     value !== null && typeof value === "object" && !Array.isArray(value);
@@ -42,3 +42,36 @@ export async function removeServerBroker(id: string) {
 
 export const serverBrokerUrl = (brokerId: string) =>
     `${window.location.origin}/api/brokers/${encodeURIComponent(brokerId)}/ngsi-ld/v1`;
+
+function readNotification(value: unknown): Notification | null {
+    if (!isObject(value) || typeof value.id !== "string" || typeof value.subscriptionId !== "string") return null;
+    return {
+        id: value.id,
+        subscriptionId: value.subscriptionId,
+        receivedAt: typeof value.receivedAt === "string" ? value.receivedAt : "",
+        status: value.status === "delivered" ? "delivered" : "failed",
+        source: typeof value.source === "string" ? value.source : undefined,
+        payload: value.payload,
+    };
+}
+
+export function createServerNotifications(brokerId: string): NotificationSource {
+    return {
+        async list(query, opts) {
+            const params = new URLSearchParams();
+            if (query.subscriptionId) params.set("subscriptionId", query.subscriptionId);
+            if (query.limit !== undefined) params.set("limit", String(query.limit));
+            const search = params.size > 0 ? `?${params}` : "";
+            const response = await fetch(`/api/brokers/${encodeURIComponent(brokerId)}/notifications${search}`, {
+                signal: opts?.signal,
+                headers: { Accept: "application/json" },
+            });
+            if (!response.ok) throw new Error(`The Aquila server answered ${response.status} for the notifications.`);
+            const raw: unknown = await response.json();
+            if (!Array.isArray(raw)) return [];
+            return raw
+                .map(readNotification)
+                .filter((notification): notification is Notification => notification !== null);
+        },
+    };
+}

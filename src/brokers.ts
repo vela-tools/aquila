@@ -1,7 +1,7 @@
 import { NGSI_LD_CORE_CONTEXT, type NgsiAdapters, type NgsiBroker, type NgsiBrokerInput } from "@vela-tools/ngsi";
 import { createNgsiLdAdapter } from "@vela-tools/ngsi-client";
 import type { AquilaConfig } from "./config";
-import { serverBrokerUrl } from "./server";
+import { createServerNotifications, serverBrokerUrl } from "./server";
 
 export const BROKER_STORAGE_KEY = "aquila.brokers";
 
@@ -27,8 +27,12 @@ export const createAdapters = (broker: NgsiBroker): NgsiAdapters =>
 export const createServerAdapters = (broker: NgsiBroker): NgsiAdapters => {
     const direct = createNgsiLdAdapter({
         ...clientOptions(broker.url, broker.contextUrl),
-        features: { subscriptions: false },
+        features: { subscriptions: false, notifications: false },
     });
     const relayed = createNgsiLdAdapter(clientOptions(serverBrokerUrl(broker.id), broker.contextUrl));
-    return { ...direct, subscriptions: relayed.subscriptions };
+    return {
+        ...direct,
+        subscriptions: relayed.subscriptions,
+        notifications: createServerNotifications(broker.id),
+    };
 };

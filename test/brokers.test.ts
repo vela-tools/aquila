@@ -32,6 +32,11 @@ describe("createServerAdapters", () => {
         );
     });
 
+    it("reads the notification history from the Aquila server", async () => {
+        await createServerAdapters(broker).notifications!.list({});
+        expect(urls()[0]).toBe("/api/brokers/broker-1/notifications");
+    });
+
     it("still reads the entities from the broker directly", async () => {
         await createServerAdapters(broker).entities.listTypes();
         expect(urls()[0]).toMatch(/^http:\/\/localhost:9090\/ngsi-ld\/v1\/types/);
