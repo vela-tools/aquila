@@ -19,6 +19,7 @@
     "audit:sources": "lockfile-lint && lockfile-lint --path server/package-lock.json && npm audit signatures && npm audit signatures --prefix server",
     "knip": "knip",
     "seed": "node docker/seed.mjs",
+    "smoke": "node docker/smoke.mjs",
     "preview": "vite preview"
   },
   "browserslist": [
