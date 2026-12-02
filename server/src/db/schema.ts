@@ -18,6 +18,9 @@ export const subscriptions = sqliteTable(
         subscriptionId: text("subscription_id").notNull(),
         relayId: text("relay_id").notNull().unique(),
         endpoint: text("endpoint", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+        name: text("name"),
+        q: text("q"),
+        watchedAttributes: text("watched_attributes", { mode: "json" }).$type<string[]>(),
         createdAt: integer("created_at", { mode: "timestamp_ms" })
             .notNull()
             .$defaultFn(() => new Date()),

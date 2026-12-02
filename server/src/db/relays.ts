@@ -4,18 +4,31 @@ import { subscriptions } from "./schema.ts";
 
 export type Relay = typeof subscriptions.$inferSelect;
 type RelayKey = Pick<Relay, "brokerId" | "subscriptionId">;
+export type RelayDetails = Partial<Pick<Relay, "name" | "q" | "watchedAttributes">>;
 
 const byKey = ({ brokerId, subscriptionId }: RelayKey) =>
     and(eq(subscriptions.brokerId, brokerId), eq(subscriptions.subscriptionId, subscriptionId));
 
-export async function saveRelay(db: Db, relay: Pick<Relay, "brokerId" | "subscriptionId" | "relayId" | "endpoint">) {
+export async function saveRelay(
+    db: Db,
+    relay: Pick<Relay, "brokerId" | "subscriptionId" | "relayId" | "endpoint">,
+    details: RelayDetails = {},
+) {
     await db
         .insert(subscriptions)
-        .values(relay)
+        .values({ ...relay, ...details })
         .onConflictDoUpdate({
             target: [subscriptions.brokerId, subscriptions.subscriptionId],
-            set: { relayId: relay.relayId, endpoint: relay.endpoint, updatedAt: new Date() },
+            set: { relayId: relay.relayId, endpoint: relay.endpoint, ...details, updatedAt: new Date() },
         });
+}
+
+export async function updateRelayDetails(db: Db, key: RelayKey, details: RelayDetails) {
+    if (Object.keys(details).length === 0) return;
+    await db
+        .update(subscriptions)
+        .set({ ...details, updatedAt: new Date() })
+        .where(byKey(key));
 }
 
 export async function relayOf(db: Db, key: RelayKey): Promise<Relay | null> {
