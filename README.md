@@ -61,6 +61,8 @@ docker run --rm -p 2361:2361 \
 
 Open http://localhost:2361. The `aquila-data` volume keeps the server's database across upgrades.
 
+The brokers send the notifications of the subscriptions Aquila creates to Aquila, which forwards them. If the broker reaches Aquila at another address than your browser does, set `AQUILA_PUBLIC_URL` to that address, for example `-e AQUILA_PUBLIC_URL=http://aquila.internal:2361`. Where Aquila's network holds services its users should not reach, also set `AQUILA_ALLOWED_BROKER_URLS` and `AQUILA_ALLOWED_ENDPOINT_URLS`, as [Development](docs/development.md#settings) describes.
+
 Every image is signed and carries a build provenance attestation. Verify them with:
 
 ```sh

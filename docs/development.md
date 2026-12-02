@@ -48,44 +48,54 @@ PostGIS publishes amd64 images only, so ARM machines run the database emulated. 
 
 ## The Aquila server
 
-`server/` is Aquila's server, a Node.js service that runs its TypeScript sources directly, with no build step. In the image it serves the built app from `AQUILA_STATIC_DIR`, `/config.json`, the security headers, caching and compression that nginx served before. 
-In development, Vite serves the app and the server only answers `/api`. So far that is `GET /api/health`, which checks that the database answers.
+`server/` is Aquila's server, a Node.js service that runs its TypeScript sources directly, with no build step. It needs Node 24.15 or later. In the image it serves the built app from `AQUILA_STATIC_DIR`, with `/config.json`, the security headers, caching and compression. It keeps the brokers of the broker config, passes the subscriptions on to the brokers and relays their notifications, and keeps the notification history.
 
-`npm run dev` passes `/api` to the server at http://localhost:2370, or at `AQUILA_SERVER_URL`. Without a server, Aquila keeps the brokers in the browser only, as before.
-
-
-It keeps its data in a SQLite database, `aquila.db` in `AQUILA_DATA_DIR`, through Node's built-in `node:sqlite`, so it needs no database server and no native packages. It needs Node 24.15 or later. To back it up, copy `aquila.db` while the server is stopped.
+In development, Vite serves the app and passes `/api` to the server at http://localhost:2370, or at `AQUILA_SERVER_URL`. Without a server, Aquila talks to the brokers directly and keeps the brokers in the browser only.
 
     npm ci --prefix server
     npm run dev --prefix server
-    
-The schema is `server/src/db/schema.ts`, through Drizzle ORM, and the server applies the migrations in `server/drizzle/` when it starts. After changing the schema, run `npm run db:generate --prefix server` and commit the new migration.
 
 To try the server with the built app, run `npm run build` and start the server with `AQUILA_STATIC_DIR=../dist`.
+
+### Data
+
+The server keeps its data in a SQLite database, `aquila.db` in `AQUILA_DATA_DIR`, through Node's built-in `node:sqlite`, so it needs no database server and no native packages. To back it up, copy `aquila.db` while the server is stopped. The schema is `server/src/db/schema.ts`, through Drizzle ORM, and the server applies the migrations in `server/drizzle/` when it starts. After changing the schema, run `npm run db:generate --prefix server` and commit the new migration.
+
+### Relaying
+
+A subscription created through the server with an http(s) notification URI is relayed: the broker gets `<AQUILA_PUBLIC_URL>/api/notify/<id>` instead, the server keeps the user's URI and puts it back in every subscription the broker returns. Each notification the broker sends there is forwarded to the user's URI, recorded in the history, and answered with 204 when the URI took it or 502 when it did not, so the broker's own delivery status stays true.
+
+The brokers call the server from their network, and the server calls the brokers and the notification URIs from its own. `AQUILA_PUBLIC_URL` and `AQUILA_BROKER_URL_MAP` are for where those addresses differ from the browsers', as in the Compose stack. `AQUILA_ALLOWED_BROKER_URLS` and `AQUILA_ALLOWED_ENDPOINT_URLS` limit what the server calls.
+
+### Settings
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `2370`, `2361` in the image | Port the server listens on |
-| `AQUILA_NOTIFICATION_RETENTION_DAYS` | `30` | Days the server keeps the notifications it forwarded; `0` keeps them for good. It removes older ones at start and every hour |
 | `AQUILA_DATA_DIR` | `./data`, `/data` in the image | Directory of `aquila.db` |
 | `AQUILA_STATIC_DIR` | unset, `/app/public` in the image | Directory of the built app; without it the server only answers `/api` |
 | `AQUILA_BROKER_NAME`, `AQUILA_BROKER_URL` | empty | Broker the app selects on first load, served as `/config.json` |
-| `AQUILA_ALLOWED_BROKER_URLS` | empty, every http(s) URL | Comma-separated URL prefixes the brokers may start with. The server sends requests to the brokers from its own network, so set it where that network holds services the browsers should not reach |
-| `AQUILA_ALLOWED_ENDPOINT_URLS` | empty, every http(s) URL | Comma-separated URL prefixes the notification endpoints of relayed subscriptions may start with. The server forwards the notifications from its own network, so set it where that network holds services the browsers should not reach |
-| `AQUILA_BROKER_URL_MAP` | empty | Comma-separated `from=to` URL prefixes, for brokers the server reaches at another address than the browsers do. The Compose stack maps `http://localhost:9090/` to `http://scorpio:9090/` |
-| `AQUILA_PUBLIC_URL` | the address of the request | Address the brokers reach Aquila at, written into the subscriptions Aquila relays. Set it when the brokers reach Aquila at another address than the browsers do |
+| `AQUILA_PUBLIC_URL` | the address of the request | Address the brokers reach Aquila at, written into the subscriptions Aquila relays |
+| `AQUILA_BROKER_URL_MAP` | empty | Comma-separated `from=to` URL prefixes, for brokers the server reaches at another address than the browsers do |
+| `AQUILA_ALLOWED_BROKER_URLS` | empty, every http(s) URL | Comma-separated URL prefixes the brokers may start with |
+| `AQUILA_ALLOWED_ENDPOINT_URLS` | empty, every http(s) URL | Comma-separated URL prefixes the notification URIs of relayed subscriptions may start with |
+| `AQUILA_NOTIFICATION_RETENTION_DAYS` | `30` | Days the server keeps the notifications it forwarded; `0` keeps them for good. It removes older ones at start and every hour |
+
+The server logs a warning at start while either allow-list is unset: it then calls any http(s) URL from its own network, so set both where that network holds services the users should not reach.
+
+### Routes
 
 | Route | What it does |
 |---|---|
 | `GET /api/health` | Checks that the database answers |
 | `GET /api/brokers` | The brokers of the broker config, by name |
 | `PUT /api/brokers/:id` | Saves a broker: `name`, `url` and optionally `contextUrl` |
-| `/api/brokers/:id/ngsi-ld/v1/subscriptions[/:subscriptionId]` | `GET`, `POST`, `PATCH`, `DELETE` passed to the broker. An http(s) notification URI is relayed: the broker gets the server's notify address, and the server puts the user's endpoint back in what the broker returns |
 | `DELETE /api/brokers/:id` | Removes a broker |
-| `POST /api/notify/:relayId` | Where the brokers send the notifications of relayed subscriptions. The server forwards each one to the user's endpoint, and answers 204 when the endpoint took it or 502 when it did not, so the broker records the failure |
-| `GET /api/brokers/:id/notifications?subscriptionId=&limit=` | The notifications the server forwarded for the broker's subscriptions, newest first; `limit` is 1 to 1000, 100 by default |
+| `/api/brokers/:id/ngsi-ld/v1/subscriptions[/:subscriptionId]` | `GET`, `POST`, `PATCH` and `DELETE`, passed to the broker and relayed as above |
+| `POST /api/notify/:relayId` | Where the brokers send the notifications of relayed subscriptions |
+| `GET /api/brokers/:id/notifications?subscriptionId=&limit=` | The notification history, newest first; `limit` is 1 to 1000, 100 by default |
 
-The `app` profile of the Compose stack runs the image, with the server's data in the `aquila-data` volume.
+The `app` profile of the Compose stack runs the image with the server's data in the `aquila-data` volume. It sets `AQUILA_PUBLIC_URL` to `http://aquila:2361`, where Scorpio reaches Aquila, and maps `http://localhost:<SCORPIO_PORT>/` to `http://scorpio:9090/`, where the server reaches Scorpio.
 
 ## Source layout
 
