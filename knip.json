@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "entry": ["src/routes/**/*.tsx"],
-  "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}"]
+  "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}"],
+  "ignore": ["server/**"]
 }
