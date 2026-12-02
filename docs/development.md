@@ -42,6 +42,8 @@ Scorpio calls notification URIs from inside the Compose network, so a subscripti
 
 `npm run seed` puts demo entities and subscriptions on the local Scorpio and changes the entities, so Aquila lists delivered, paused, failing and expiring subscriptions. Running it again replaces the demo subscriptions.
 
+`npm run smoke` checks the whole path on the running stack with the `app` profile: it saves a broker on the server, creates a station and a subscription through Aquila, checks that Scorpio holds Aquila's notify address while Aquila shows the URI chosen, triggers a notification and finds it in the history and at the receiver, records a failed delivery, and deletes the subscription. It takes `SCORPIO_PORT`, `AQUILA_PORT` and `RECEIVER_PORT` like the stack.
+
 PostGIS publishes amd64 images only, so ARM machines run the database emulated. `docker compose down -v` removes the stack and its data.
 
 ## The Aquila server
