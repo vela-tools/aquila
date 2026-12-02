@@ -123,6 +123,26 @@ describe("subscriptions through the server", () => {
                 link: '<http://ctx>; rel="ctx"',
             });
         });
+
+        it("keeps what the subscription is called and watches", async () => {
+            answer = () => new Response(null, { status: 201 });
+            await app.inject({
+                method: "POST",
+                url: BASE,
+                payload: subscription(USER_ENDPOINT, {
+                    id: "urn:sub:named",
+                    subscriptionName: "River pH",
+                    q: "pH>8.5",
+                    watchedAttributes: ["pH"],
+                }),
+            });
+
+            expect(await relayOf(db, { brokerId: "local", subscriptionId: "urn:sub:named" })).toMatchObject({
+                name: "River pH",
+                q: "pH>8.5",
+                watchedAttributes: ["pH"],
+            });
+        });
     });
 
     describe("reading", () => {
@@ -191,6 +211,28 @@ describe("subscriptions through the server", () => {
         it("passes a change that leaves the endpoint alone as it is", async () => {
             await app.inject({ method: "PATCH", url: `${BASE}/urn:sub:1`, payload: { isActive: false } });
             expect(calls[0]!.body).toEqual({ isActive: false });
+        });
+
+        it("keeps a new name or condition of a relayed subscription", async () => {
+            const relayId = "0b6f3c1e-8f2a-4a8e-9d1c-2f0e5b7a9c3d";
+            await saveRelay(
+                db,
+                { brokerId: "local", subscriptionId: "urn:sub:1", relayId, endpoint: USER_ENDPOINT },
+                { name: "Old", q: "pH>8.5" },
+            );
+
+            await app.inject({
+                method: "PATCH",
+                url: `${BASE}/urn:sub:1`,
+                payload: { subscriptionName: "New", q: "pH>9" },
+            });
+
+            expect(await relayOf(db, { brokerId: "local", subscriptionId: "urn:sub:1" })).toMatchObject({
+                relayId,
+                endpoint: USER_ENDPOINT,
+                name: "New",
+                q: "pH>9",
+            });
         });
     });
 

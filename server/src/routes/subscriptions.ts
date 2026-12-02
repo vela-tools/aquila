@@ -4,9 +4,9 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { allows } from "../allowList.ts";
 import { serverUrlOf, type BrokerUrlMap } from "../brokerUrl.ts";
 import type { Db } from "../db.ts";
-import { relayOf, relaysById, removeRelay, saveRelay } from "../db/relays.ts";
 import { brokers } from "../db/schema.ts";
 import { publicBase, relayIdOf, relayUri } from "../relay.ts";
+import { relayOf, relaysById, removeRelay, saveRelay, updateRelayDetails, type RelayDetails } from "../db/relays.ts";
 
 export type SubscriptionRoutesOptions = {
     db: Db;
@@ -42,6 +42,20 @@ const relayable = (endpoint: Json | null): endpoint is Json =>
     typeof endpoint.uri === "string" &&
     /^https?:\/\//i.test(endpoint.uri) &&
     relayIdOf(endpoint.uri) === null;
+
+function detailsOf(body: Json): RelayDetails {
+    const details: RelayDetails = {};
+    if ("subscriptionName" in body)
+        details.name = typeof body.subscriptionName === "string" ? body.subscriptionName : null;
+    if ("q" in body) details.q = typeof body.q === "string" ? body.q : null;
+    if ("watchedAttributes" in body) {
+        const attributes = body.watchedAttributes;
+        details.watchedAttributes = Array.isArray(attributes)
+            ? attributes.filter((attribute): attribute is string => typeof attribute === "string")
+            : null;
+    }
+    return details;
+}
 
 function createdId(sent: Json, response: Response, answer: unknown) {
     if (typeof sent.id === "string") return sent.id;
@@ -144,7 +158,9 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRoutesOptions> =
         if (response.ok) {
             if (relay && sent) {
                 const id = method === "POST" ? createdId(sent, response, answer) : subscriptionId;
-                if (id) await saveRelay(db, { brokerId, subscriptionId: id, ...relay });
+                if (id) await saveRelay(db, { brokerId, subscriptionId: id, ...relay }, detailsOf(sent));
+            } else if (method === "PATCH" && sent && subscriptionId) {
+                await updateRelayDetails(db, { brokerId, subscriptionId }, detailsOf(sent));
             } else if (method === "DELETE" && subscriptionId) {
                 await removeRelay(db, { brokerId, subscriptionId });
             }
