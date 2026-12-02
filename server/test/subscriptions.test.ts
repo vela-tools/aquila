@@ -207,11 +207,32 @@ describe("subscriptions through the server", () => {
             expect(await relayOf(db, { brokerId: "local", subscriptionId: "urn:sub:1" })).toBeNull();
         });
 
+        it("takes a delete that has a JSON content type but no body", async () => {
+            const response = await app.inject({
+                method: "DELETE",
+                url: `${BASE}/urn:sub:1`,
+                headers: { "content-type": "application/json" },
+            });
+            expect(response.statusCode).toBe(204);
+            expect(await relayOf(db, { brokerId: "local", subscriptionId: "urn:sub:1" })).toBeNull();
+        });
+
         it("keeps it when the broker did not delete it", async () => {
             answer = () => json({ type: "InternalError" }, 500);
             await app.inject({ method: "DELETE", url: `${BASE}/urn:sub:1` });
             expect(await relayOf(db, { brokerId: "local", subscriptionId: "urn:sub:1" })).not.toBeNull();
         });
+    });
+
+    it("answers 400 for a body that is not JSON", async () => {
+        const response = await app.inject({
+            method: "POST",
+            url: BASE,
+            headers: { "content-type": "application/json" },
+            payload: "{ not json",
+        });
+        expect(response.statusCode).toBe(400);
+        expect(calls).toEqual([]);
     });
 
     it("answers 502 when the broker cannot be reached", async () => {

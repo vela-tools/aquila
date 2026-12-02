@@ -53,7 +53,13 @@ function createdId(sent: Json, response: Response, answer: unknown) {
 export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRoutesOptions> = async (app, options) => {
     const { db, publicUrl, allowedBrokerUrls, allowedEndpointUrls, brokerUrlMap, fetch } = options;
 
-    app.addContentTypeParser("application/ld+json", { parseAs: "string" }, app.getDefaultJsonParser("error", "error"));
+    const parseJson = app.getDefaultJsonParser("error", "error");
+    app.removeContentTypeParser("application/json");
+    app.addContentTypeParser(
+        ["application/json", "application/ld+json"],
+        { parseAs: "string" },
+        (request, body: string, done) => (body === "" ? done(null, undefined) : parseJson(request, body, done)),
+    );
 
     async function proxy(request: FastifyRequest<{ Params: Params }>, reply: FastifyReply) {
         const { brokerId, subscriptionId } = request.params;
