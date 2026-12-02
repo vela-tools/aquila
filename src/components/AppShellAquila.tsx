@@ -11,6 +11,7 @@ import {
     useSubscriptions,
     type Subscription,
     type SubscriptionDraft,
+    useCapabilities,
 } from "@vela-tools/ngsi";
 import { StatBox } from "./StatBox/StatBox";
 
@@ -20,6 +21,7 @@ export function AppShellAquila() {
     const [editorKey, setEditorKey] = useState(0);
     const [editing, setEditing] = useState<Subscription | null>(null);
 
+    const { notifications: hasHistory } = useCapabilities();
     const subscriptions = useSubscriptions().data ?? [];
     const knownTypes = useEntityTypes().data ?? [];
     const activeCount = subscriptions.filter((s) => s.status === "active").length;
@@ -75,7 +77,7 @@ export function AppShellAquila() {
                     <Tabs defaultValue="subscriptions">
                         <Tabs.List>
                             <Tabs.Tab value="subscriptions">Subscriptions</Tabs.Tab>
-                            {/* <Tabs.Tab value="history">Alert history</Tabs.Tab> */}
+                            {hasHistory && <Tabs.Tab value="history">Notification history</Tabs.Tab>}
                             <Tabs.Tab value="entities">Entity explorer</Tabs.Tab>
                         </Tabs.List>
 
@@ -88,14 +90,16 @@ export function AppShellAquila() {
                             </Ngsi.SubscriptionList.Root>
                         </Tabs.Panel>
 
-                        {/* <Tabs.Panel value="history" pt="md">
-                            <Ngsi.NotificationList.Root>
-                                <Stack gap="xs">
-                                    <Ngsi.NotificationList.Error />
-                                    <Ngsi.NotificationList.Table />
-                                </Stack>
-                            </Ngsi.NotificationList.Root>
-                        </Tabs.Panel> */}
+                        {hasHistory && (
+                            <Tabs.Panel value="history" pt="md">
+                                <Ngsi.NotificationList.Root>
+                                    <Stack gap="xs">
+                                        <Ngsi.NotificationList.Error />
+                                        <Ngsi.NotificationList.Table />
+                                    </Stack>
+                                </Ngsi.NotificationList.Root>
+                            </Tabs.Panel>
+                        )}
 
                         <Tabs.Panel value="entities" pt="md">
                             <EntityPicker onPick={(entity, attribute) => openEditor(entity.type, attribute)} />

@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadServerBrokers, removeServerBroker, saveServerBroker, serverBrokerUrl } from "../src/server";
+import {
+    createServerNotifications,
+    loadServerBrokers,
+    removeServerBroker,
+    saveServerBroker,
+    serverBrokerUrl,
+} from "../src/server";
 
 function serve(response: Response | Error) {
     const fetch = vi.fn<typeof globalThis.fetch>(async () => {
@@ -80,5 +86,60 @@ describe("removeServerBroker", () => {
 describe("serverBrokerUrl", () => {
     it("is the broker's NGSI-LD address on the server, on Aquila's own origin", () => {
         expect(serverBrokerUrl("broker 1")).toBe(`${window.location.origin}/api/brokers/broker%201/ngsi-ld/v1`);
+    });
+});
+
+describe("createServerNotifications", () => {
+    it("reads the history the server recorded for a subscription", async () => {
+        const fetch = serve(
+            json([
+                {
+                    id: "n1",
+                    subscriptionId: "urn:sub:1",
+                    receivedAt: "2026-12-01T10:00:00.000Z",
+                    status: "delivered",
+                    source: "aquila",
+                    responseStatus: 200,
+                    payload: { type: "Notification" },
+                },
+                { id: "n2", subscriptionId: "urn:sub:1", receivedAt: "2026-12-01T09:00:00.000Z", status: "failed" },
+                { id: 3 },
+            ]),
+        );
+
+        const list = await createServerNotifications("broker 1").list({ subscriptionId: "urn:sub:1", limit: 50 });
+
+        expect(String(fetch.mock.calls[0]![0])).toBe(
+            "/api/brokers/broker%201/notifications?subscriptionId=urn%3Asub%3A1&limit=50",
+        );
+        expect(list).toEqual([
+            {
+                id: "n1",
+                subscriptionId: "urn:sub:1",
+                receivedAt: "2026-12-01T10:00:00.000Z",
+                status: "delivered",
+                source: "aquila",
+                payload: { type: "Notification" },
+            },
+            {
+                id: "n2",
+                subscriptionId: "urn:sub:1",
+                receivedAt: "2026-12-01T09:00:00.000Z",
+                status: "failed",
+                source: undefined,
+                payload: undefined,
+            },
+        ]);
+    });
+
+    it("asks for the whole history of the broker without a subscription", async () => {
+        const fetch = serve(json([]));
+        await createServerNotifications("broker-1").list({});
+        expect(String(fetch.mock.calls[0]![0])).toBe("/api/brokers/broker-1/notifications");
+    });
+
+    it("fails when the server answers with an error", async () => {
+        serve(new Response("Bad gateway", { status: 502 }));
+        await expect(createServerNotifications("broker-1").list({})).rejects.toThrow("502");
     });
 });
