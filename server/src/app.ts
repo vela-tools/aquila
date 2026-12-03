@@ -11,6 +11,7 @@ import { subscriptionRoutes } from "./routes/subscriptions.ts";
 import { notifyRoutes } from "./routes/notify.ts";
 import { notificationRoutes } from "./routes/notifications.ts";
 import type { EmailConfig } from "./email/scaleway.ts";
+import type { SmsConfig } from "./sms/gatewayapi.ts";
 
 export type AppOptions = {
     db: Db;
@@ -24,6 +25,7 @@ export type AppOptions = {
     email?: EmailConfig;
     fetch?: typeof globalThis.fetch;
     timeZone?: string;
+    sms?: SmsConfig;
 };
 
 export function createApp({
@@ -35,6 +37,7 @@ export function createApp({
     brokerUrlMap = [],
     publicUrl,
     email,
+    sms,
     timeZone = "UTC",
     fetch = globalThis.fetch,
     logger = false,
@@ -61,10 +64,10 @@ export function createApp({
         allowedBrokerUrls,
         allowedEndpointUrls,
         brokerUrlMap,
-        channels: { email: email !== undefined, sms: false },
+        channels: { email: email !== undefined, sms: sms !== undefined },
         fetch,
     });
-    app.register(notifyRoutes, { prefix: "/api", db, fetch, allowedEndpointUrls, email, timeZone });
+    app.register(notifyRoutes, { prefix: "/api", db, fetch, allowedEndpointUrls, email, timeZone, sms });
     app.register(notificationRoutes, { prefix: "/api", db });
 
     if (staticDir) {

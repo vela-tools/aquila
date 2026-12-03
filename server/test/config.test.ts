@@ -130,4 +130,8 @@ describe("loadConfig", () => {
         expect(loadConfig({ AQUILA_TIME_ZONE: "Europe/Ljubljana" }).timeZone).toBe("Europe/Ljubljana");
         expect(() => loadConfig({ AQUILA_TIME_ZONE: "Mars/Olympus" })).toThrow("AQUILA_TIME_ZONE");
     });
+    it("leaves SMS off by default, and takes the key AquilaNotification used", () => {
+        expect(loadConfig({}).sms).toBeUndefined();
+        expect(loadConfig({ GWA_API_KEY: "key" }).sms).toEqual({ apiKey: "key" });
+    });
 });

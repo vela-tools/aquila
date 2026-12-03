@@ -275,3 +275,79 @@ describe("POST /api/notify/:relayId for a subscription notified by email", () =>
         await app.close();
     });
 });
+
+describe("POST /api/notify/:relayId for a subscription notified by SMS", () => {
+    let db: Db;
+    let fetch: ReturnType<typeof vi.fn<typeof globalThis.fetch>>;
+    let gateway: () => Response;
+
+    const setUp = async (sms: { apiKey: string } | undefined) => {
+        db = openDatabase();
+        await saveRelay(
+            db,
+            {
+                brokerId: "local",
+                subscriptionId: "urn:sub:1",
+                relayId: RELAY_ID,
+                endpoint: { uri: "sms:+38640123456" },
+            },
+            { name: "Water quality", q: "pH>8.5", watchedAttributes: ["pH"] },
+        );
+        gateway = () => new Response('{"msg_id":"1"}', { status: 200 });
+        fetch = vi.fn<typeof globalThis.fetch>(async () => gateway());
+        return { app: createApp({ db, fetch, sms }) };
+    };
+
+    const notifyPh = (app: ReturnType<typeof createApp>) =>
+        app.inject({
+            method: "POST",
+            url: `/api/notify/${RELAY_ID}`,
+            headers: { "content-type": "application/json" },
+            payload: JSON.stringify({
+                ...NOTIFICATION,
+                data: [{ id: "urn:x", type: "WaterQualityObserved", pH: 9.4 }],
+            }),
+        });
+
+    afterEach(() => {
+        db.$client.close();
+    });
+
+    it("sends the alert SMS and records it as delivered", async () => {
+        const { app } = await setUp({ apiKey: "key" });
+
+        const response = await notifyPh(app);
+
+        expect(response.statusCode).toBe(204);
+        const message = JSON.parse(String(fetch.mock.calls[0]![1]?.body));
+        expect(message).toEqual({
+            sender: "Aquila",
+            message: "Notification alert for Water quality! pH is 9.4",
+            recipient: 38640123456,
+        });
+        expect(await db.select().from(notifications)).toMatchObject([{ status: "delivered", responseStatus: 200 }]);
+        await app.close();
+    });
+
+    it("records a failed SMS with GatewayAPI's answer", async () => {
+        const { app } = await setUp({ apiKey: "key" });
+        gateway = () => new Response('{"message":"invalid recipient"}', { status: 422 });
+
+        expect((await notifyPh(app)).statusCode).toBe(502);
+        const [row] = await db.select().from(notifications);
+        expect(row).toMatchObject({ status: "failed", responseStatus: 422 });
+        expect(row!.error).toContain("the SMS could not be sent");
+        await app.close();
+    });
+
+    it("records a failure when SMS is no longer configured", async () => {
+        const { app } = await setUp(undefined);
+
+        expect((await notifyPh(app)).statusCode).toBe(502);
+        expect(fetch).not.toHaveBeenCalled();
+        expect(await db.select().from(notifications)).toMatchObject([
+            { status: "failed", error: "SMS is not configured on this Aquila server" },
+        ]);
+        await app.close();
+    });
+});

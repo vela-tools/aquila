@@ -420,6 +420,20 @@ describe("subscriptions notified by email or SMS", () => {
         await app.close();
     });
 
+    it("relays an sms: endpoint when SMS is configured", async () => {
+        db = openDatabase();
+        await db.insert(brokers).values({ id: "local", name: "Local", url: BROKER });
+        fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(null, { status: 201 }));
+        const app = createApp({ db, publicUrl: "http://aquila:2361", sms: { apiKey: "key" }, fetch });
+
+        const response = await create(app, "sms:+38640123456");
+
+        expect(response.statusCode).toBe(201);
+        const sent = JSON.parse(String(fetch.mock.calls[0]![1]?.body));
+        expect(sent.notification.endpoint.uri).toMatch(RELAY);
+        await app.close();
+    });
+
     it("refuses an address that is not valid", async () => {
         const { app } = await setUp(EMAIL);
 
