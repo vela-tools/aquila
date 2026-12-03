@@ -14,6 +14,7 @@ import {
     useCapabilities,
 } from "@vela-tools/ngsi";
 import { StatBox } from "./StatBox/StatBox";
+import { DeliveryField } from "./DeliveryField";
 
 export function AppShellAquila() {
     const [showAddNew, setShowAddNew] = useState(false);
@@ -127,7 +128,7 @@ export function AppShellAquila() {
                         <Stack gap="sm">
                             <Ngsi.SubscriptionEditor.Name />
                             <Ngsi.SubscriptionEditor.Description />
-                            <Ngsi.SubscriptionEditor.Endpoint />
+                            <DeliveryField />
                             <Ngsi.QueryBuilder.EntityTypes />
                             <Ngsi.QueryBuilder.Conditions>
                                 <Ngsi.QueryBuilder.Preview />

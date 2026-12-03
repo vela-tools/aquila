@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     createServerNotifications,
+    loadServerChannels,
     loadServerBrokers,
     removeServerBroker,
     saveServerBroker,
@@ -141,5 +142,20 @@ describe("createServerNotifications", () => {
     it("fails when the server answers with an error", async () => {
         serve(new Response("Bad gateway", { status: 502 }));
         await expect(createServerNotifications("broker-1").list({})).rejects.toThrow("502");
+    });
+});
+
+describe("loadServerChannels", () => {
+    it("reads what the server can deliver by", async () => {
+        serve(json({ webhook: true, email: true, sms: false }));
+        await expect(loadServerChannels()).resolves.toEqual({ webhook: true, email: true, sms: false });
+    });
+
+    it.each([
+        ["the server is not there", new TypeError("Failed to fetch")],
+        ["the answer is the app's page", new Response("<!doctype html>", { status: 200 })],
+    ])("offers webhooks only when %s", async (_case, response) => {
+        serve(response);
+        await expect(loadServerChannels()).resolves.toEqual({ webhook: true, email: false, sms: false });
     });
 });

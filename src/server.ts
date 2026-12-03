@@ -1,4 +1,5 @@
 import type { NgsiBroker, Notification, NotificationSource } from "@vela-tools/ngsi";
+import { WEBHOOK_ONLY, type DeliveryChannels } from "./delivery";
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
     value !== null && typeof value === "object" && !Array.isArray(value);
@@ -74,4 +75,16 @@ export function createServerNotifications(brokerId: string): NotificationSource 
                 .filter((notification): notification is Notification => notification !== null);
         },
     };
+}
+
+export async function loadServerChannels(): Promise<DeliveryChannels> {
+    try {
+        const response = await fetch("/api/channels", { cache: "no-store", headers: { Accept: "application/json" } });
+        if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return WEBHOOK_ONLY;
+        const raw: unknown = await response.json();
+        if (!isObject(raw)) return WEBHOOK_ONLY;
+        return { webhook: true, email: raw.email === true, sms: raw.sms === true };
+    } catch {
+        return WEBHOOK_ONLY;
+    }
 }

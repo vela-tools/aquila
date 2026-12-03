@@ -11,9 +11,11 @@ import {
 import type { AquilaConfig } from "./config";
 import { NgsiBrokersProvider, type NgsiBroker, type NgsiBrokersProviderProps } from "@vela-tools/ngsi";
 import { ServerBrokerSync } from "./ServerBrokerSync";
+import { DeliveryChannelsContext, WEBHOOK_ONLY, type DeliveryChannels } from "./delivery";
 
 export type AquilaProvidersProps = {
     config: AquilaConfig;
+    channels?: DeliveryChannels;
     serverBrokers?: readonly NgsiBroker[] | null;
     createAdapters?: NgsiBrokersProviderProps["createAdapters"];
     queryClient?: QueryClient;
@@ -23,6 +25,7 @@ export type AquilaProvidersProps = {
 export function AquilaProviders({
     config,
     serverBrokers = null,
+    channels = WEBHOOK_ONLY,
     createAdapters = serverBrokers ? createServerAdapters : createBrokerAdapters,
     queryClient,
     children,
@@ -37,7 +40,7 @@ export function AquilaProviders({
                     createAdapters={createAdapters}
                 >
                     {serverBrokers && <ServerBrokerSync serverBrokers={serverBrokers} />}
-                    {children}
+                    <DeliveryChannelsContext.Provider value={channels}>{children}</DeliveryChannelsContext.Provider>
                 </NgsiBrokersProvider>
             </QueryClientProvider>
         </MantineProvider>
