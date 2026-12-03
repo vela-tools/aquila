@@ -3,6 +3,7 @@ import { prefixList } from "./allowList.ts";
 import { parseBrokerUrlMap, type BrokerUrlMap } from "./brokerUrl.ts";
 import type { EmailConfig } from "./email/scaleway.ts";
 import { readFileSync } from "node:fs";
+import type { SmsConfig } from "./sms/gatewayapi.ts";
 
 export type FrontendConfig = {
     brokerName: string;
@@ -21,6 +22,7 @@ export type ServerConfig = {
     retentionDays: number;
     publicUrl?: string;
     timeZone: string;
+    sms?: SmsConfig;
 };
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     const staticDir = env.AQUILA_STATIC_DIR?.trim();
@@ -34,12 +36,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
         },
         email: emailConfig(env),
         timeZone: timeZone(env.AQUILA_TIME_ZONE),
+        sms: smsConfig(env),
         allowedBrokerUrls: prefixList(env.AQUILA_ALLOWED_BROKER_URLS),
         allowedEndpointUrls: prefixList(env.AQUILA_ALLOWED_ENDPOINT_URLS),
         brokerUrlMap: parseBrokerUrlMap(env.AQUILA_BROKER_URL_MAP),
         retentionDays: retentionDays(env.AQUILA_NOTIFICATION_RETENTION_DAYS),
         publicUrl: publicUrl(env.AQUILA_PUBLIC_URL),
     };
+}
+
+function smsConfig(env: NodeJS.ProcessEnv): SmsConfig | undefined {
+    const apiKey = secret(env, "GWA_API_KEY");
+    return apiKey ? { apiKey } : undefined;
 }
 
 function secret(env: NodeJS.ProcessEnv, name: string) {

@@ -7,12 +7,14 @@ import { alertOf, type Alert } from "../alert.ts";
 import { channelOf } from "../channels.ts";
 import { EmailError, sendEmail, type EmailConfig } from "../email/scaleway.ts";
 import { buildHtml, buildSubject, buildText } from "../email/template.ts";
+import { SmsError, sendSms, smsText, type SmsConfig } from "../sms/gatewayapi.ts";
 
 export type NotifyRoutesOptions = {
     db: Db;
     fetch: typeof globalThis.fetch;
     allowedEndpointUrls: readonly string[];
     email: EmailConfig | undefined;
+    sms: SmsConfig | undefined;
     timeZone: string;
 };
 
@@ -59,7 +61,7 @@ const params = {
 
 export const notifyRoutes: FastifyPluginAsync<NotifyRoutesOptions> = async (
     app,
-    { db, fetch, allowedEndpointUrls, email, timeZone },
+    { db, fetch, allowedEndpointUrls, email, sms, timeZone },
 ) => {
     async function forward(url: string, incoming: Record<string, string | string[] | undefined>, body: Buffer) {
         if (!allows(allowedEndpointUrls, url)) {
@@ -108,6 +110,19 @@ export const notifyRoutes: FastifyPluginAsync<NotifyRoutesOptions> = async (
         }
     }
 
+    async function smsAlert(to: string, alert: Alert): Promise<Outcome> {
+        if (!sms) return { responseStatus: null, failure: "SMS is not configured on this Aquila server" };
+        try {
+            const status = await sendSms(sms, fetch, { to, text: smsText(alert) });
+            return { responseStatus: status, failure: null };
+        } catch (error) {
+            return {
+                responseStatus: error instanceof SmsError ? error.status : null,
+                failure: `the SMS could not be sent: ${(error as Error).message}`,
+            };
+        }
+    }
+
     app.removeAllContentTypeParsers();
     app.addContentTypeParser("*", { parseAs: "buffer" }, (_request, body, done) => done(null, body));
 
@@ -130,7 +145,8 @@ export const notifyRoutes: FastifyPluginAsync<NotifyRoutesOptions> = async (
               ? await forward(channel.url, request.headers, body)
               : channel.kind === "email"
                 ? await emailAlert(channel.address, alertOf(relay, payload))
-                : { responseStatus: null, failure: "SMS is not configured on this Aquila server" };
+                : await smsAlert(channel.number, alertOf(relay, payload));
+
         const { responseStatus, failure } = outcome;
 
         try {
