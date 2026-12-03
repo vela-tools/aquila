@@ -20,3 +20,5 @@ globalThis.ResizeObserver ??= class {
     unobserve() {}
     disconnect() {}
 } as unknown as typeof ResizeObserver;
+
+Element.prototype.scrollIntoView ??= function () {};
