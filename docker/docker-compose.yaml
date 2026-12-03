@@ -71,6 +71,12 @@ services:
       AQUILA_BROKER_URL: ${AQUILA_BROKER_URL:-}
       AQUILA_BROKER_NAME: ${AQUILA_BROKER_NAME:-Local Scorpio}
       AQUILA_PUBLIC_URL: http://aquila:2361
+      SCW_SECRET_KEY: ${SCW_SECRET_KEY:-}
+      SCW_PROJECT_ID: ${SCW_PROJECT_ID:-}
+      SCW_REGION: ${SCW_REGION:-fr-par}
+      MAIL_FROM: ${MAIL_FROM:-}
+      GWA_API_KEY: ${GWA_API_KEY:-}
+      AQUILA_TIME_ZONE: ${AQUILA_TIME_ZONE:-UTC}
       # The browser reaches Scorpio on the host, the server in the Compose network.
       AQUILA_BROKER_URL_MAP: http://localhost:${SCORPIO_PORT:-9090}/=http://scorpio:9090/
     volumes:
