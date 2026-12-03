@@ -56,6 +56,7 @@ export function createApp({
         }
     });
 
+    app.get("/api/channels", async () => ({ webhook: true, email: email !== undefined, sms: sms !== undefined }));
     app.register(brokerRoutes, { prefix: "/api", db, allowedBrokerUrls });
     app.register(subscriptionRoutes, {
         prefix: "/api",
