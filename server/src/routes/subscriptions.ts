@@ -7,6 +7,7 @@ import type { Db } from "../db.ts";
 import { brokers } from "../db/schema.ts";
 import { publicBase, relayIdOf, relayUri } from "../relay.ts";
 import { relayOf, relaysById, removeRelay, saveRelay, updateRelayDetails, type RelayDetails } from "../db/relays.ts";
+import { channelOf, isMessageUri } from "../channels.ts";
 
 export type SubscriptionRoutesOptions = {
     db: Db;
@@ -15,6 +16,7 @@ export type SubscriptionRoutesOptions = {
     allowedEndpointUrls: readonly string[];
     brokerUrlMap: BrokerUrlMap;
     fetch: typeof globalThis.fetch;
+    channels: { email: boolean; sms: boolean };
 };
 
 type Params = { brokerId: string; subscriptionId?: string };
@@ -38,10 +40,7 @@ const withEndpoint = (subscription: Json, endpoint: Json): Json => {
 };
 
 const relayable = (endpoint: Json | null): endpoint is Json =>
-    endpoint !== null &&
-    typeof endpoint.uri === "string" &&
-    /^https?:\/\//i.test(endpoint.uri) &&
-    relayIdOf(endpoint.uri) === null;
+    endpoint !== null && channelOf(endpoint.uri) !== null && relayIdOf(endpoint.uri) === null;
 
 function detailsOf(body: Json): RelayDetails {
     const details: RelayDetails = {};
@@ -65,7 +64,7 @@ function createdId(sent: Json, response: Response, answer: unknown) {
 }
 
 export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRoutesOptions> = async (app, options) => {
-    const { db, publicUrl, allowedBrokerUrls, allowedEndpointUrls, brokerUrlMap, fetch } = options;
+    const { db, publicUrl, allowedBrokerUrls, allowedEndpointUrls, brokerUrlMap, channels, fetch } = options;
 
     const parseJson = app.getDefaultJsonParser("error", "error");
     app.removeContentTypeParser("application/json");
@@ -74,6 +73,15 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRoutesOptions> =
         { parseAs: "string" },
         (request, body: string, done) => (body === "" ? done(null, undefined) : parseJson(request, body, done)),
     );
+
+    function refusalOf(endpoint: Json | null) {
+        if (!isMessageUri(endpoint?.uri)) return null;
+        const channel = channelOf(endpoint?.uri);
+        if (!channel) return `${String(endpoint?.uri)} is not a valid email address or international phone number.`;
+        if (channel.kind === "email" && !channels.email) return "Email is not configured on this Aquila server.";
+        if (channel.kind === "sms" && !channels.sms) return "SMS is not configured on this Aquila server.";
+        return null;
+    }
 
     async function proxy(request: FastifyRequest<{ Params: Params }>, reply: FastifyReply) {
         const { brokerId, subscriptionId } = request.params;
@@ -104,8 +112,12 @@ export const subscriptionRoutes: FastifyPluginAsync<SubscriptionRoutesOptions> =
             }
             sent = request.body;
             const endpoint = endpointOf(sent);
+            const refusal = refusalOf(endpoint);
+            if (refusal) {
+                return reply.code(400).send({ statusCode: 400, error: "Bad Request", message: refusal });
+            }
             if (relayable(endpoint)) {
-                if (!allows(allowedEndpointUrls, String(endpoint.uri))) {
+                if (channelOf(endpoint.uri)?.kind === "webhook" && !allows(allowedEndpointUrls, String(endpoint.uri))) {
                     return reply.code(400).send({
                         statusCode: 400,
                         error: "Bad Request",

@@ -195,3 +195,83 @@ describe("POST /api/notify/:relayId with an endpoint allow-list", () => {
         db.$client.close();
     });
 });
+
+describe("POST /api/notify/:relayId for a subscription notified by email", () => {
+    const EMAIL = { secretKey: "secret", projectId: "project", region: "fr-par", from: "alerts@example.com" };
+    let db: Db;
+    let fetch: ReturnType<typeof vi.fn<typeof globalThis.fetch>>;
+    let scaleway: () => Response;
+
+    const setUp = async (email: typeof EMAIL | undefined) => {
+        db = openDatabase();
+        await saveRelay(
+            db,
+            {
+                brokerId: "local",
+                subscriptionId: "urn:sub:1",
+                relayId: RELAY_ID,
+                endpoint: { uri: "mailto:ana@example.com" },
+            },
+            { name: "Water quality", q: "pH>8.5", watchedAttributes: ["pH"] },
+        );
+        scaleway = () => new Response("{}", { status: 200 });
+        fetch = vi.fn<typeof globalThis.fetch>(async () => scaleway());
+        return { app: createApp({ db, fetch, email, timeZone: "UTC" }) };
+    };
+
+    const notifyPh = (app: ReturnType<typeof createApp>) =>
+        app.inject({
+            method: "POST",
+            url: `/api/notify/${RELAY_ID}`,
+            headers: { "content-type": "application/json" },
+            payload: JSON.stringify({
+                ...NOTIFICATION,
+                data: [{ id: "urn:ngsi-ld:WaterQualityObserved:river-1", type: "WaterQualityObserved", pH: 9.4 }],
+            }),
+        });
+
+    afterEach(() => {
+        db.$client.close();
+    });
+
+    it("sends the alert email and records it as delivered", async () => {
+        const { app } = await setUp(EMAIL);
+
+        const response = await notifyPh(app);
+
+        expect(response.statusCode).toBe(204);
+        const [url, init] = fetch.mock.calls[0]!;
+        expect(String(url)).toContain("api.scaleway.com/transactional-email");
+        const message = JSON.parse(String(init?.body));
+        expect(message.to).toEqual([{ email: "ana@example.com" }]);
+        expect(message.subject).toBe("[Aquila] Water quality: pH is 9.4 (pH > 8.5)");
+        expect(await db.select().from(notifications)).toMatchObject([{ status: "delivered", responseStatus: 200 }]);
+        await app.close();
+    });
+
+    it("records a failed email with Scaleway's answer, and tells the broker", async () => {
+        const { app } = await setUp(EMAIL);
+        scaleway = () => new Response('{"message":"quota"}', { status: 429 });
+
+        const response = await notifyPh(app);
+
+        expect(response.statusCode).toBe(502);
+        const [row] = await db.select().from(notifications);
+        expect(row).toMatchObject({ status: "failed", responseStatus: 429 });
+        expect(row!.error).toContain("the email could not be sent");
+        await app.close();
+    });
+
+    it("records a failure when email is no longer configured", async () => {
+        const { app } = await setUp(undefined);
+
+        const response = await notifyPh(app);
+
+        expect(response.statusCode).toBe(502);
+        expect(fetch).not.toHaveBeenCalled();
+        expect(await db.select().from(notifications)).toMatchObject([
+            { status: "failed", error: "email is not configured on this Aquila server" },
+        ]);
+        await app.close();
+    });
+});

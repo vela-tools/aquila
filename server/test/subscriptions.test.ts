@@ -372,3 +372,62 @@ describe("subscriptions of a broker the server reaches at another address", () =
         db.$client.close();
     });
 });
+
+describe("subscriptions notified by email or SMS", () => {
+    const EMAIL = { secretKey: "secret", projectId: "project", region: "fr-par", from: "alerts@example.com" };
+    let db: Db;
+    let fetch: ReturnType<typeof vi.fn<typeof globalThis.fetch>>;
+
+    const setUp = async (email: typeof EMAIL | undefined) => {
+        db = openDatabase();
+        await db.insert(brokers).values({ id: "local", name: "Local", url: BROKER });
+        fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(null, { status: 201 }));
+        return { app: createApp({ db, publicUrl: "http://aquila:2361", email, fetch }) };
+    };
+
+    const create = (app: ReturnType<typeof createApp>, uri: string) =>
+        app.inject({ method: "POST", url: BASE, payload: subscription({ uri }, { id: "urn:sub:mail" }) });
+
+    afterEach(() => {
+        db.$client.close();
+    });
+
+    it("relays a mailto: endpoint when email is configured", async () => {
+        const { app } = await setUp(EMAIL);
+
+        const response = await create(app, "mailto:ana@example.com");
+
+        expect(response.statusCode).toBe(201);
+        const sent = JSON.parse(String(fetch.mock.calls[0]![1]?.body));
+        expect(sent.notification.endpoint.uri).toMatch(RELAY);
+        expect((await relayOf(db, { brokerId: "local", subscriptionId: "urn:sub:mail" }))?.endpoint).toEqual({
+            uri: "mailto:ana@example.com",
+        });
+        await app.close();
+    });
+
+    it.each([
+        ["mailto:ana@example.com", "Email is not configured on this Aquila server."],
+        ["sms:+38640123456", "SMS is not configured on this Aquila server."],
+    ])("refuses %s when its channel is not configured", async (uri, message) => {
+        const { app } = await setUp(undefined);
+
+        const response = await create(app, uri);
+
+        expect(response.statusCode).toBe(400);
+        expect(response.json().message).toBe(message);
+        expect(fetch).not.toHaveBeenCalled();
+        await app.close();
+    });
+
+    it("refuses an address that is not valid", async () => {
+        const { app } = await setUp(EMAIL);
+
+        const response = await create(app, "mailto:not-an-address");
+
+        expect(response.statusCode).toBe(400);
+        expect(response.json().message).toContain("is not a valid email address");
+        expect(fetch).not.toHaveBeenCalled();
+        await app.close();
+    });
+});

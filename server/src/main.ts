@@ -13,6 +13,8 @@ const app = createApp({
     allowedEndpointUrls: config.allowedEndpointUrls,
     brokerUrlMap: config.brokerUrlMap,
     publicUrl: config.publicUrl,
+    email: config.email,
+    timeZone: config.timeZone,
     logger: true,
 });
 
@@ -33,6 +35,7 @@ app.addHook("onClose", async () => {
 
 await app.listen({ port: config.port, host: "0.0.0.0" });
 app.log.info(`data kept in ${config.dataDir}`);
+app.log.info(config.email ? `email notifications sent from ${config.email.from}` : "email notifications are off");
 await purge();
 
 if (config.allowedBrokerUrls.length === 0) {

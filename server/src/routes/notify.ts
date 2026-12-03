@@ -3,12 +3,20 @@ import { allows } from "../allowList.ts";
 import type { Db } from "../db.ts";
 import { addNotification } from "../db/notifications.ts";
 import { relayById } from "../db/relays.ts";
+import { alertOf, type Alert } from "../alert.ts";
+import { channelOf } from "../channels.ts";
+import { EmailError, sendEmail, type EmailConfig } from "../email/scaleway.ts";
+import { buildHtml, buildSubject, buildText } from "../email/template.ts";
 
 export type NotifyRoutesOptions = {
     db: Db;
     fetch: typeof globalThis.fetch;
     allowedEndpointUrls: readonly string[];
+    email: EmailConfig | undefined;
+    timeZone: string;
 };
+
+type Outcome = { responseStatus: number | null; failure: string | null };
 
 const DROPPED_HEADERS = new Set([
     "host",
@@ -51,8 +59,55 @@ const params = {
 
 export const notifyRoutes: FastifyPluginAsync<NotifyRoutesOptions> = async (
     app,
-    { db, fetch, allowedEndpointUrls },
+    { db, fetch, allowedEndpointUrls, email, timeZone },
 ) => {
+    async function forward(url: string, incoming: Record<string, string | string[] | undefined>, body: Buffer) {
+        if (!allows(allowedEndpointUrls, url)) {
+            return {
+                responseStatus: null,
+                failure: `${url} is no longer on the server's list of allowed notification endpoints`,
+            };
+        }
+        const headers: Record<string, string> = {};
+        for (const [name, value] of Object.entries(incoming)) {
+            if (value === undefined || DROPPED_HEADERS.has(name)) continue;
+            headers[name] = Array.isArray(value) ? value.join(", ") : value;
+        }
+        try {
+            const response = await fetch(url, {
+                method: "POST",
+                headers,
+                body: new Uint8Array(body),
+                signal: AbortSignal.timeout(ENDPOINT_TIMEOUT_MS),
+            });
+            await response.body?.cancel();
+            return {
+                responseStatus: response.status,
+                failure: response.ok ? null : `the endpoint answered ${response.status}`,
+            };
+        } catch (error) {
+            return { responseStatus: null, failure: `the endpoint could not be reached: ${(error as Error).message}` };
+        }
+    }
+
+    async function emailAlert(to: string, alert: Alert): Promise<Outcome> {
+        if (!email) return { responseStatus: null, failure: "email is not configured on this Aquila server" };
+        try {
+            const status = await sendEmail(email, fetch, {
+                to,
+                subject: buildSubject(alert),
+                text: buildText(alert, timeZone),
+                html: buildHtml(alert, timeZone),
+            });
+            return { responseStatus: status, failure: null };
+        } catch (error) {
+            return {
+                responseStatus: error instanceof EmailError ? error.status : null,
+                failure: `the email could not be sent: ${(error as Error).message}`,
+            };
+        }
+    }
+
     app.removeAllContentTypeParsers();
     app.addContentTypeParser("*", { parseAs: "buffer" }, (_request, body, done) => done(null, body));
 
@@ -68,32 +123,15 @@ export const notifyRoutes: FastifyPluginAsync<NotifyRoutesOptions> = async (
 
         const body = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
         const payload = readPayload(body);
-        const uri = String(relay.endpoint.uri);
-
-        let responseStatus: number | null = null;
-        let failure: string | null = null;
-        if (!allows(allowedEndpointUrls, uri)) {
-            failure = `${uri} is no longer on the server's list of allowed notification endpoints`;
-        } else {
-            const headers: Record<string, string> = {};
-            for (const [name, value] of Object.entries(request.headers)) {
-                if (value === undefined || DROPPED_HEADERS.has(name)) continue;
-                headers[name] = Array.isArray(value) ? value.join(", ") : value;
-            }
-            try {
-                const response = await fetch(uri, {
-                    method: "POST",
-                    headers,
-                    body: new Uint8Array(body),
-                    signal: AbortSignal.timeout(ENDPOINT_TIMEOUT_MS),
-                });
-                await response.body?.cancel();
-                responseStatus = response.status;
-                if (!response.ok) failure = `the endpoint answered ${response.status}`;
-            } catch (error) {
-                failure = `the endpoint could not be reached: ${(error as Error).message}`;
-            }
-        }
+        const channel = channelOf(relay.endpoint.uri);
+        const outcome: Outcome = !channel
+            ? { responseStatus: null, failure: "the endpoint is not a URI Aquila can deliver to" }
+            : channel.kind === "webhook"
+              ? await forward(channel.url, request.headers, body)
+              : channel.kind === "email"
+                ? await emailAlert(channel.address, alertOf(relay, payload))
+                : { responseStatus: null, failure: "SMS is not configured on this Aquila server" };
+        const { responseStatus, failure } = outcome;
 
         try {
             await addNotification(db, {
