@@ -27,3 +27,29 @@ describe("GET /api/health", () => {
         await app.close();
     });
 });
+
+describe("GET /api/channels", () => {
+    it("tells which channels the server can deliver by", async () => {
+        const db = openDatabase();
+        const without = createApp({ db });
+        const withEmail = createApp({
+            db,
+            email: { secretKey: "s", projectId: "p", region: "fr-par", from: "a@example.com" },
+        });
+
+        expect((await without.inject({ method: "GET", url: "/api/channels" })).json()).toEqual({
+            webhook: true,
+            email: false,
+            sms: false,
+        });
+        expect((await withEmail.inject({ method: "GET", url: "/api/channels" })).json()).toEqual({
+            webhook: true,
+            email: true,
+            sms: false,
+        });
+
+        await without.close();
+        await withEmail.close();
+        db.$client.close();
+    });
+});
