@@ -1,6 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.ts";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 describe("loadConfig", () => {
     it("listens on 2370 by default", () => {
@@ -99,5 +101,33 @@ describe("loadConfig", () => {
         expect(() => loadConfig({ AQUILA_NOTIFICATION_RETENTION_DAYS: value })).toThrow(
             "AQUILA_NOTIFICATION_RETENTION_DAYS",
         );
+    });
+    it("leaves email off by default, in UTC", () => {
+        expect(loadConfig({}).email).toBeUndefined();
+        expect(loadConfig({}).timeZone).toBe("UTC");
+    });
+
+    it("takes the email settings AquilaNotification used", () => {
+        expect(
+            loadConfig({ SCW_SECRET_KEY: "secret", SCW_PROJECT_ID: "project", MAIL_FROM: "alerts@example.com" }).email,
+        ).toEqual({ secretKey: "secret", projectId: "project", region: "fr-par", from: "alerts@example.com" });
+    });
+
+    it("reads the Scaleway key from a file", () => {
+        const dir = mkdtempSync(join(tmpdir(), "aquila-config-"));
+        const file = join(dir, "scw");
+        writeFileSync(file, "from-file\n");
+        const email = loadConfig({ SCW_SECRET_KEY_FILE: file, SCW_PROJECT_ID: "p", MAIL_FROM: "a@example.com" }).email;
+        expect(email?.secretKey).toBe("from-file");
+        rmSync(dir, { recursive: true, force: true });
+    });
+
+    it("refuses part of the email settings", () => {
+        expect(() => loadConfig({ SCW_SECRET_KEY: "secret" })).toThrow("MAIL_FROM");
+    });
+
+    it("takes AQUILA_TIME_ZONE, and refuses one that does not exist", () => {
+        expect(loadConfig({ AQUILA_TIME_ZONE: "Europe/Ljubljana" }).timeZone).toBe("Europe/Ljubljana");
+        expect(() => loadConfig({ AQUILA_TIME_ZONE: "Mars/Olympus" })).toThrow("AQUILA_TIME_ZONE");
     });
 });
