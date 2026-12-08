@@ -26,23 +26,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Check that the tagged commit is on main
-        run: |
-          set -euo pipefail
-          commit="$(git rev-parse "${GITHUB_REF}^{commit}")"
-          if ! git merge-base --is-ancestor "$commit" origin/main; then
-            echo "${GITHUB_REF_NAME} points at ${commit}, which is not on main. Tag the release commit as it is on main." >&2
-            exit 1
-          fi
-
-      - name: Check that the tag matches the version in package.json
-        run: |
-          set -euo pipefail
-          version="$(jq -r .version package.json)"
-          if [[ "v${version}" != "${GITHUB_REF_NAME}" ]]; then
-            echo "package.json is at ${version}, the tag is ${GITHUB_REF_NAME}" >&2
-            exit 1
-          fi
+      # A release tag names the commit `release.sh prepare` made and a merged pull request put on
+      # main, carrying the tag's version. `release.sh publish` checks the same before it tags; this
+      # stops a tag pushed by hand before anything is published.
+      - name: Verify the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: .github/scripts/release.sh verify "$TAG"
 
       - name: Determine release type
         id: type
@@ -86,24 +76,23 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # A pre-release lists the changes since the release tag before it. A stable release lists
+      # everything since the stable release before it, folding in the pre-releases between.
       - name: Resolve the release notes range
         id: notes
-        run: |
-          set -euo pipefail
-          range=""
-          if previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' "${GITHUB_REF_NAME}^" 2>/dev/null)"; then
-            range="${previous}..${GITHUB_REF_NAME}"
-          fi
-          echo "range=${range}" >> "$GITHUB_OUTPUT"
+        env:
+          TAG: ${{ github.ref_name }}
+        run: .github/scripts/release.sh notes "$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Generate release notes
         id: changelog
         uses: orhun/git-cliff-action@v4
         env:
           GIT_CLIFF_TAG: ${{ github.ref_name }}
+          GIT_CLIFF__GIT__IGNORE_TAGS: ${{ steps.notes.outputs.ignore }}
         with:
           config: cliff.toml
-          version: v2.14.2
+          version: ${{ steps.notes.outputs.git_cliff_version }}
           args: ${{ steps.notes.outputs.range }} --strip all
 
       - name: Compose release body

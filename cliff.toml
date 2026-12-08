@@ -24,9 +24,9 @@ body = """
 {% if version %}\
 ## [{{ version | trim_start_matches(pat="v") }}]({{ repository }}/{% if previous.version %}compare/{{ previous.version }}...{{ version }}{% else %}releases/tag/{{ version }}{% endif %}){% if version is containing("-alpha.") %} 🌱{% elif version is containing("-beta.") %} 🌿{% elif version is containing("-rc.") %} 🏁{% endif %} - {{ timestamp | date(format="%Y-%m-%d") }}
 {% else %}\
-## [Unreleased]({{ repository }}/compare/{{ previous.version }}...HEAD)
+## [Unreleased]({{ repository }}/{% if previous.version %}compare/{{ previous.version }}...HEAD{% else %}commits/main{% endif %})
 {% endif %}
-{% if version and version is matching("-(alpha|beta|rc)[.][0-9]+$") %}\
+{% if version and version is matching("^v[0-9]+\\.[0-9]+\\.[0-9]+-") %}\
 > [!WARNING]
 > This is a pre-release for testing. Anything it adds or changes can still be revised before the stable release.
 
@@ -90,7 +90,10 @@ protect_breaking_commits = true
 filter_commits = false
 tag_pattern = "^v[1-9][0-9]*\\."
 skip_tags = ""
-ignore_tags = "-(alpha|beta|rc)\\.[0-9]+$"
+# Every pre-release folds into the release after it. .github/scripts/release.sh, which the changelog
+# and the release notes are written through, narrows this per run: a pre-release no stable release
+# has taken in yet stays a release of its own.
+ignore_tags = "^v[0-9]+\\.[0-9]+\\.[0-9]+-"
 sort_commits = "newest"
 commit_preprocessors = [{ pattern = '(?m)(^|[^`\w@"])@([A-Za-z][\w-]*)', replace = '${1}`@${2}`' }]
 commit_parsers = [
